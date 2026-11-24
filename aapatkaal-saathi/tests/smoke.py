@@ -15,8 +15,12 @@ def get(path: str):
 
 page = get("/").decode("utf-8")
 assert "Aapatkaal Saathi" in page
+assert "112" in page and "108" in page
+assert "181" in page and "1930" in page and "15100" in page
 health = get("/api/health").decode("utf-8").replace(" ", "")
 assert '"ok":true' in health
+ready = get("/api/readyz").decode("utf-8").replace(" ", "")
+assert '"ready":true' in ready and '"db":true' in ready
 cards = get("/firstaid.json").decode("utf-8")
 assert '"cards"' in cards and '"snake"' in cards
 qr = get("/qr.js").decode("utf-8")

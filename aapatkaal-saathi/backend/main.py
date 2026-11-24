@@ -23,6 +23,22 @@ FRONTEND = ROOT / "frontend"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    tasks = []
+    # Warn if multiple workers might be running (in-memory rate limits / single poller)
+    import os
+    worker_count = os.environ.get("WEB_CONCURRENCY", "1")
+    if int(worker_count) > 1:
+        logging.getLogger("lifespan").warning(
+            "WEB_CONCURRENCY=%s detected. In-memory rate limits and single Telegram poller "
+            "assume 1 worker. Set WEB_CONCURRENCY=1 for correct behavior.",
+            worker_count,
+        )
+    # Auto-initialize schema (WAL mode, busy_timeout set in db.conn())
+    try:
+        db.conn()
+        logging.getLogger("lifespan").info("SQLite initialized (WAL mode, busy_timeout=5000ms)")
+    except Exception as e:
+        logging.getLogger("lifespan").error("SQLite initialization failed: %s", type(e).__name__)
     tasks = [asyncio.create_task(_supervise("walk watcher", walk.watcher))]
     if telegram.configured():
         tasks.append(asyncio.create_task(_supervise("Telegram poller", telegram.poll_loop)))
@@ -117,6 +133,30 @@ async def health():
         "gemini": {"configured": gemini.configured()},
         "walk_watcher": walk.health_status(),
         "bot": settings.bot_username or None,
+    }
+
+
+@app.get("/api/readyz")
+async def readyz():
+    """Readiness check for load balancers and orchestrators."""
+    db_ok = False
+    try:
+        from . import db as _db
+        _db.conn().execute("SELECT 1")
+        db_ok = True
+    except Exception:
+        db_ok = False
+    overpass_state = "unknown"
+    try:
+        overpass_state = "cached" if overpass._health_cache is not None else "uncached"
+    except Exception:
+        overpass_state = "error"
+    return {
+        "ready": db_ok,
+        "db": db_ok,
+        "overpass": overpass_state,
+        "telegram": telegram.health_status().get("status", "unknown"),
+        "walk_watcher": walk.health_status().get("status", "unknown"),
     }
 
 

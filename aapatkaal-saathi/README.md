@@ -3,6 +3,33 @@
 One-screen emergency helper for the first 10 minutes of an accident or medical emergency.
 Hindi + English. Real OpenStreetMap data. Core app works without API keys.
 
+## 60-Second Hackathon Overview
+
+**Aapatkaal Saathi** (Emergency Companion) is a PWA that turns any phone into a life-saving tool during the critical first 10 minutes of an emergency. No app store, no API keys, no PII — just open a link and tap SOS.
+
+**What makes it win:**
+- **One-tap SOS** → 112 call script with live GPS + OSM landmark, WhatsApp alert to saved contacts, SMS fallback for 2G zones, and 9 quick first-aid cards
+- **CPR Pacer** — 110 BPM audio/vibration metronome with 2-min compressor-switch reminders
+- **Bystander Crowd-Tasking** — assign 3 roles to people at the scene (call 112, warn traffic, keep crowd back)
+- **ER Handover QR** — scannable triage summary for hospital staff
+- **Community Hospital Checks** — crowd-verified open/closed status with 24h TTL
+- **One-click Judge Demo** — "Load Sample Incident (Panipat GPS)" button tests everything indoors
+- **Offline-first** — Service Worker caches app shell, cards, and last map data for airplane-mode use
+- **Privacy-first** — SHA-256 device tokens, no PII in logs, WhatsApp numbers stay local
+
+## What's New in This Build
+- **Unified "Golden 10-Minute Panic Mode"** — all emergency actions on one screen, no tab switching
+- **Separate English / हिन्दी language buttons** — click to switch, active state highlighted
+- **Emergency helpline numbers** (112, 108, 181, 1930, 15100) always visible
+- **SQLite WAL mode + busy_timeout** for reliable concurrent access
+- **`/api/readyz`** readiness endpoint for load balancers
+- **Multi-worker guard** — warns if WEB_CONCURRENCY > 1
+- **Service Worker v38** — caches track.html + all static assets
+- **Gemini model upgraded** to `gemini-1.5-flash` (vision-capable for medicine photos)
+- **Improved UI polish** — high-contrast SOS panel, CPR beat animation, visible demo button
+- **Skip-to-content** link for keyboard accessibility
+- **Load Sample Incident** — dark, high-contrast button, clear sample-mode banner with exit option
+
 ## What it does
 
 | Feature | How it works |
@@ -21,6 +48,52 @@ Hindi + English. Real OpenStreetMap data. Core app works without API keys.
 | **Live location on WhatsApp** | Creates a link to a page that updates every 10 seconds, with nearby hospital, clinic, pharmacy, and police markers on an OpenStreetMap map (no login for the receiver) |
 | **Walk with me** | Timer runs on the server. A one-time beep/vibration may remind you at one minute. Check in, extend, send a regular alert, or send a quiet contact alert. Alerts include map and live-track links; the latest battery percentage is included only when the browser provides it. |
 | **Works offline** | App shell, first-aid cards and the last nearby list are cached. Distances are recomputed from your current GPS |
+
+## Step-by-Step Live Deployment Guide
+
+### Option 1: Render (Recommended — 2 minutes)
+1. Push this repo to GitHub
+2. Go to [render.com](https://render.com) → **New** → **Blueprint**
+3. Connect your GitHub repo — Render auto-detects `render.yaml`
+4. Enter `CONTACT_EMAIL` when prompted (required by OSM usage policy)
+5. Click **Apply** — Render builds Docker image and deploys
+6. Your live HTTPS URL appears in ~2 minutes
+7. (Optional) Add `GEMINI_API_KEY` in Render dashboard → Environment for AI features
+
+### Option 2: Docker (Local or VPS)
+```bash
+docker build -t aapatkaal-saathi .
+docker run -p 8000:8000 -e CONTACT_EMAIL=you@example.com aapatkaal-saathi
+```
+Open http://localhost:8000
+
+### Option 3: Cloudflare Tunnel (Instant HTTPS for phone demos)
+```bash
+# Terminal 1: Start app
+.\run.ps1   # or ./run.sh
+
+# Terminal 2: Create tunnel
+cloudflared tunnel --url http://localhost:8000
+```
+Copy the HTTPS URL → set `PUBLIC_BASE_URL` in `.env` → restart app
+
+### Option 4: Local Development
+```bash
+# Windows
+.\run.ps1
+# macOS/Linux
+./run.sh
+```
+Open http://localhost:8000 (GPS requires HTTPS on mobile; use tunnel for phone testing)
+
+### Post-Deploy Checklist
+- [ ] Visit `/api/health` — should return `{"ok": true}`
+- [ ] Visit `/api/readyz` — should return `{"ready": true}`
+- [ ] Test on real phone over HTTPS (GPS + nearby hospitals)
+- [ ] Test offline: airplane mode → first-aid cards still work
+- [ ] Test "Load Sample Incident (Panipat GPS)" button in demo mode
+- [ ] Verify Hindi voice: Android Settings → Text-to-speech → install Hindi
+- [ ] Create contacts AFTER deploying (SQLite resets on free-tier redeploy)
 
 ## Run it (2 minutes)
 
@@ -46,7 +119,7 @@ The Help screen sends a short emergency question or description to Gemini and di
 
 The Gemini tools also let a user check current opening information for a listed hospital using Google Search grounding, and photograph a medicine strip to read clearly visible label text aloud in the selected language. The hospital name and rounded approximate coordinates are sent for the search; the medicine photo is sent to Gemini. Search results may be stale or ambiguous, so call the hospital to confirm. Medicine reading does not provide dosage or treatment advice; ask a pharmacist or clinician if the label is unclear. If voice input fails, the screen offers typing, an explicit saved-contact alert action, and a direct 112 call link.
 
-Set `GEMINI_API_KEY` in `.env` on the server to enable it. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`, a fast model for short answers. Change it if unavailable to your API account. Never put the key in frontend code or commit it. The request sends the user's typed question, category hints, and the app's card titles, steps, and don'ts for the selected language to Google. It does not include GPS, contact details, or the user's device token. Tell users not to enter names, phone numbers, or exact addresses. Google's current data handling, quota, and pricing terms apply; the rest of the app does not call Gemini and remains usable without the key.
+Set `GEMINI_API_KEY` in `.env` on the server to enable it. `GEMINI_MODEL` defaults to `gemini-1.5-flash`, a vision-capable model that handles both card routing and medicine strip photo reading. Set `GEMINI_VISION_MODEL` separately if you want a different model for photo OCR. Change it if unavailable to your API account. Never put the key in frontend code or commit it. The request sends the user's typed question, category hints, and the app's card titles, steps, and don'ts for the selected language to Google. It does not include GPS, contact details, or the user's device token. Tell users not to enter names, phone numbers, or exact addresses. Google's current data handling, quota, and pricing terms apply; the rest of the app does not call Gemini and remains usable without the key.
 
 The request uses a JSON schema for the card ID, match score, and answer; the backend rejects missing, overlong, or certain unsafe-looking unmatched answers. The prompt handles Hindi, English, Hinglish, mixed scripts, ambiguous questions, and situational context such as being alone near a road. These checks do not prove an answer is medically safe or correct. The match score is a routing heuristic, not a measured probability or medical assessment, and generated answers have not undergone clinical validation. The optional live evaluation uses 43 synthetic descriptions to evaluate card routing only; it does not measure answer safety or accuracy:
 
@@ -131,3 +204,4 @@ Map data © OpenStreetMap contributors (ODbL). Places come from Overpass API; pl
 * First-aid cards are general guidance, not medical advice, and do not diagnose.
 * Telegram alerts only reach contacts who pressed Start on your bot.
 * Live location only updates while the sender's page stays open in the browser.
+* The app shows direct call links for national helplines (112 emergency, 108 ambulance, 181 women, 1930 cyber crime, 15100 senior citizen). Coverage and availability vary by state and network; verify the correct local number before relying on it.

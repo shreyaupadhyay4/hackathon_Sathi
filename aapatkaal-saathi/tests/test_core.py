@@ -1120,3 +1120,25 @@ def test_api_flow_demo_mode(monkeypatch):
         assert c.get(f"/api/walk/{w2['id']}", headers=headers).status_code == 404
         assert c.get(f"/api/track/{t['token']}").status_code == 404
         assert c.get("/").status_code == 200
+
+
+def test_readyz_endpoint(monkeypatch):
+    """The readiness endpoint reports db + overpass + telegram + walk watcher."""
+    import pytest
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from backend import main
+    app = main.app
+
+    async def fake_health():
+        return {"reachable": True, "checked_at": 1}
+
+    monkeypatch.setattr(overpass, "health", fake_health)
+    with TestClient(app) as c:
+        ready = c.get("/api/readyz").json()
+        assert ready["ready"] is True
+        assert ready["db"] is True
+        assert ready["overpass"] in {"cached", "uncached"}
+        assert ready["telegram"] in {"demo", "ok", "unreachable", "starting", "running"}
+        assert ready["walk_watcher"] in {"running", "starting", "stopped"}
