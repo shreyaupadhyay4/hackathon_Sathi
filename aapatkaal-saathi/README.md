@@ -162,7 +162,7 @@ This sends 43 requests and may consume account quota. Do not claim an accuracy p
 
 ### Reverse proxy and rate limits
 
-The Docker image trusts forwarded headers only from `FORWARDED_ALLOW_IPS`, which defaults to `127.0.0.1`. If your reverse proxy has a known, fixed IP, set this to that exact IP or comma-separated IP list, and configure the proxy to overwrite client-supplied forwarding headers. Do not set it to `*`: untrusted clients could spoof their IP and bypass per-IP limits. If the proxy IP is not known, leave the default; requests will share the proxy's rate-limit bucket.
+The Docker image trusts forwarded headers only from `FORWARDED_ALLOW_IPS`, which defaults to `127.0.0.1`. If your reverse proxy has a known, fixed IP, set this to that exact IP or comma-separated IP list, and configure the proxy to overwrite client-supplied forwarding headers. Do not set it to `*` on a host where the app container is directly reachable by untrusted clients. On Render, the included `render.yaml` sets `FORWARDED_ALLOW_IPS=*` because Render's managed edge proxy terminates public traffic and overwrites forwarded headers before requests reach the container; the container is not directly exposed. If you deploy elsewhere behind an unknown proxy, prefer a known proxy IP/CIDR; if you cannot determine it, leave the default and accept shared per-proxy rate-limit buckets.
 
 ## Project layout
 

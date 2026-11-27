@@ -123,6 +123,11 @@ BoundedToken = Annotated[
 
 
 # ------------------------------------------------------------------ info
+@app.get("/health")
+async def health_root():
+    return {"ok": True}
+
+
 @app.get("/api/health")
 async def health():
     return {
@@ -163,7 +168,7 @@ async def readyz():
 @app.post("/api/demo-session", dependencies=[Depends(limiter(20, 60))])
 async def new_demo_session():
     if telegram.configured():
-        return {"demo_mode": False, "token": None, "expires_at": None}
+        return {"demo_mode": False, "token": None, "expires_at": None}  # nosec B105
     token, expires = telegram.create_demo_session()
     return {"demo_mode": True, "token": token, "expires_at": expires}
 
@@ -303,14 +308,14 @@ async def gemini_live_proxy(websocket: WebSocket):
             await websocket.send_json({"error": {"message": str(error)}})
             await websocket.close(code=1011, reason="Gemini is unavailable")
         except Exception:
-            pass
+            logging.getLogger("gemini-live").debug("Unable to send Gemini error to websocket client")
     except Exception as error:
         logging.getLogger("gemini-live").warning("Live relay failed (%s)", type(error).__name__)
         try:
             await websocket.send_json({"error": {"message": "Live audio connection failed."}})
             await websocket.close(code=1011, reason="Live audio connection failed")
         except Exception:
-            pass
+            logging.getLogger("gemini-live").debug("Unable to send live audio error to websocket client")
     finally:
         if upstream is not None:
             await upstream.close()

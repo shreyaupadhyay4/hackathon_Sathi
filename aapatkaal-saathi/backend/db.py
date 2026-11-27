@@ -122,7 +122,7 @@ def get_facility_checks(osm_ids: list[str]) -> list[dict]:
         c.execute("DELETE FROM facility_checks WHERE checked_at<=?", (now - FACILITY_CHECK_TTL,))
         result = [
             dict(row) for row in c.execute(
-                f"SELECT osm_id,status,checked_at FROM facility_checks "
+                "SELECT osm_id,status,checked_at FROM facility_checks "  # nosec B608
                 f"WHERE osm_id IN ({placeholders}) AND checked_at>?",
                 (*ids, now - FACILITY_CHECK_TTL),
             ).fetchall()

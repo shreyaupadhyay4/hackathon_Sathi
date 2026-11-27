@@ -63,8 +63,6 @@ const TXT = {
     pacerSwitch: '2 minutes: switch compressors now. Keep CPR going.',
     pacerAudioUnavailable: 'Audio is unavailable; the timer is still running.',
     pacerUnsupported: 'Audio pacing is not supported on this device.',
-    offlineReady: 'Offline ready · {cards} cards + last map cached',
-    offlineReadyNoMap: 'Offline ready · {cards} cards; map cache not available yet',
     loadSampleIncident: 'Load Sample Incident · Panipat GPS',
     facilityOpen: 'Confirm emergency open', facilityClosed: 'Confirm emergency closed',
     facilityStatusOpen: 'open', facilityStatusClosed: 'closed',
@@ -266,8 +264,6 @@ const TXT = {
     pacerSwitch: '2 मिनट: अब CPR करने वाले को बदलें। CPR जारी रखें।',
     pacerAudioUnavailable: 'आवाज़ उपलब्ध नहीं; टाइमर चलता रहेगा।',
     pacerUnsupported: 'इस डिवाइस पर आवाज़ से पेसिंग उपलब्ध नहीं है।',
-    offlineReady: 'ऑफ़लाइन तैयार · {cards} कार्ड + आख़िरी नक्शा सेव',
-    offlineReadyNoMap: 'ऑफ़लाइन तैयार · {cards} कार्ड; नक्शा अभी सेव नहीं',
     loadSampleIncident: 'नमूना घटना खोलें · पानीपत GPS',
     facilityOpen: 'आपातकालीन सेवा खुली होने की पुष्टि',
     facilityClosed: 'आपातकालीन सेवा बंद होने की पुष्टि',
@@ -578,7 +574,7 @@ function applyLang() {
   $('#yourName').value = store.get('name', '');
   $('#handoverBlood').value = store.get('bloodGroup', '');
   $('#handoverAllergies').value = store.get('allergies', '');
-  renderDemoBanner(); renderSampleModeBanner(); renderOfflineBanner(); renderOfflineReady(); renderLocationIntro(); renderHomeNearby(); renderChips(); renderCard(); renderNear(); renderContacts(); renderWhatsappContacts(); renderMinChips(); renderShare(); renderWalk(); renderOperator(); renderHandover();
+  renderDemoBanner(); renderSampleModeBanner(); renderOfflineBanner(); renderLocationIntro(); renderHomeNearby(); renderChips(); renderCard(); renderNear(); renderContacts(); renderWhatsappContacts(); renderMinChips(); renderShare(); renderWalk(); renderOperator(); renderHandover();
 }
 function renderDemoBanner() {
   const banner = $('#demoBanner');
@@ -597,12 +593,6 @@ function renderDemoBanner() {
     banner.textContent = '';
   }
 }
-function renderOfflineReady() {
-  const badge = $('#offlineReadyBadge');
-  if (!badge) return;
-  badge.textContent = nearData ? t('offlineReady', {cards: cards.length || 9})
-    : t('offlineReadyNoMap', {cards: cards.length || 9});
-}
 function renderOfflineBanner() {
   const banner = $('#offlineBanner');
   if (!banner) return;
@@ -613,16 +603,12 @@ function renderOfflineBanner() {
 window.addEventListener('online', renderOfflineBanner);
 window.addEventListener('offline', () => {
   renderOfflineBanner();
-  renderOfflineReady();
   nearError = true;
   homeNearbyError = true;
   renderHomeNearby();
-  renderNear();
 });
 window.addEventListener('online', () => {
   facilityChecksLoaded.clear();
-  renderOfflineReady();
-  if (nearData) ensureFacilityChecks(Object.values(nearData.data.results || {}).flat());
 });
 $('#langEn')?.addEventListener('click', () => { if (lang !== 'en') { lang = 'en'; store.set('lang', lang); stopSpeak(); applyLang(); } });
 $('#langHi')?.addEventListener('click', () => { if (lang !== 'hi') { lang = 'hi'; store.set('lang', lang); stopSpeak(); applyLang(); } });
@@ -681,6 +667,20 @@ function renderNearbyLocationStatus(message) {
       : t('nearLocationSaved', coordinates);
 }
 
+function syncLocationState() {
+  if (pos) {
+    const changed = !operator.pos || operator.pos.lat !== pos.lat || operator.pos.lon !== pos.lon;
+    operator.pos = {...pos};
+    if (changed) {
+      operator.address = '';
+      operator.lookup = navigator.onLine === false ? 'offline' : 'idle';
+    }
+  }
+  renderInlineCallScripts();
+  if (operator.open) renderOperator();
+  if (!$('#sosPanel').hidden) renderSosPanel();
+}
+
 function locate() {
   const sampleActiveWhenRequested = sampleLocationActive;
   return new Promise((res, rej) => {
@@ -694,8 +694,10 @@ function locate() {
       locationRequestStatus = '';
       locationPrompted = true; store.set('locationPrompted', true); renderLocationIntro();
       $('#manualLoc').hidden = true; nearbyLocationChecked = true; nearbyLocationRefreshFailed = false;
-      renderNearbyLocationStatus(); renderNearbyMap(); startWatch(); loadHomeNearby(); res(pos);
-    }, err => rej(err), {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
+      renderNearbyLocationStatus(); renderNearbyMap(); startWatch(); loadHomeNearby();
+      syncLocationState();
+      res(pos);
+    }, err => rej(err), {enableHighAccuracy: true, timeout: 10000, maximumAge: 0});
   });
 }
 function startWatch() {
@@ -705,6 +707,7 @@ function startWatch() {
     sampleLocationActive = false;
     pos = {lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy), updatedAt: Date.now()};
     store.set('lastpos', pos); nearbyLocationRefreshFailed = false;
+    syncLocationState();
     if (!$('#tab-near').hidden) {
       renderNearbyLocationStatus();
       renderNearbyMap();
@@ -723,9 +726,13 @@ function startWatch() {
 async function ensureLocation() {
   $('#locLine').textContent = t('locating');
   try { return await locate(); }
-  catch {
+  catch (error) {
     if (pos) { $('#locLine').textContent = t('locSaved'); return pos; }
-    $('#locLine').textContent = t('locFail'); $('#manualLoc').hidden = false; return null;
+    locationRequestStatus = error?.code === 1 ? 'locationPermissionDenied' : 'locationPermissionDenied';
+    $('#locLine').textContent = t('locFail');
+    $('#manualLoc').hidden = false;
+    renderLocationIntro();
+    return null;
   }
 }
 async function refreshNearbyLocation() {
@@ -1049,7 +1056,9 @@ $('#placeGo').onclick = async () => {
       locationRequestStatus = '';
       store.set('lastpos', pos); locationPrompted = true; store.set('locationPrompted', true);
       renderLocationIntro(); renderNearbyLocationStatus(); $('#manualLoc').hidden = true;
-      $('#locLine').textContent = x.name.slice(0, 60); loadHomeNearby(true);
+      $('#locLine').textContent = x.name.slice(0, 60);
+      syncLocationState();
+      loadHomeNearby(true);
     });
   } catch (e) { $('#placeRes').textContent = e.message; }
 };
@@ -1108,7 +1117,6 @@ function saveNearby(data, fullNearby = false) {
   merged.fullNearbyFetched = fullNearby || (sameArea && previous.data.fullNearbyFetched === true);
   nearData = {at: ageAnchor, data: merged};
   store.set('nearby', nearData);
-  renderOfflineReady();
   renderHomeNearby();
 }
 function renderHomeNearby() {
@@ -1529,7 +1537,7 @@ $('#nearRefresh').onclick = () => loadNearby(true);
 /* ------------------------------------------------------------ first aid cards + voice */
 async function loadCards() {
   try { cards = (await (await fetch('/firstaid.json')).json()).cards; } catch { cards = []; }
-  renderOfflineReady(); renderChips();
+  renderChips();
 }
 function renderChips() {
   $('#chips').innerHTML = cards.map(c =>
@@ -2067,7 +2075,7 @@ function renderSosPanel() {
   const quickCards = cards.map(card =>
     `<button class="chip" type="button" data-sos-card="${esc(card.id)}"><i aria-hidden="true">${esc(card.icon)}</i>${esc(card.title[lang])}</button>`).join('');
   const smsBody = `SOS ${curCard?.id || 'emergency'} ${pos ? `${pos.lat},${pos.lon}` : 'no-gps'} battery ${batteryPercent() ?? '?'}%`.slice(0, 160);
-  let html = `<div class="panic-panel-head"><h2 style="margin:0">${t('panicTitle')}</h2><span class="badge" style="background:var(--red);color:#fff">${t('emergency')}</span></div>
+  let html = `<div class="panic-panel-head"><h2 style="margin:0">${t('panicTitle')}</h2><span class="badge" style="background:#DC2626;color:#FFFFFF">${t('emergency')}</span></div>
     <a class="btn danger wide panic-call" href="tel:112" aria-label="${t('call112Label')}"><span aria-hidden="true">📞</span> 112</a>
     <h3>${t('panicCallScript')}</h3>
     <strong>हिंदी</strong><div id="sosScriptHi" class="sos-script"></div>
@@ -2088,6 +2096,9 @@ function renderSosPanel() {
     }
   } else {
     html += `<p class="note">${sosState.hospitalError ? t('hospitalUnavailable') : t('noResults')}</p>`;
+  }
+  if (!operator.pos && !sosState.locating) {
+    html += `<button id="sosRetryLoc" class="btn ghost wide" type="button">${t('nearUseLocation')}</button>`;
   }
   html += `<section class="panic-actions"><h3>${t('panicChooseIncident')}</h3><div class="chips sos-quick-chips">${quickCards}</div></section>`;
   html += `<button id="showHandoverBtn" class="btn ghost wide" type="button">${t('handoverButton')}</button>`;
@@ -2120,6 +2131,29 @@ function renderSosPanel() {
     renderHandover();
     $('#handoverCard').scrollIntoView({behavior: 'smooth', block: 'start'});
   };
+  $('#sosRetryLoc')?.addEventListener('click', async () => {
+    sosState.locating = true;
+    sosState.hospitalError = false;
+    renderSosPanel();
+    await ensureLocation();
+    sosState.locating = false;
+    if (pos) {
+      operator.pos = {...pos};
+      operator.address = '';
+      operator.lookup = navigator.onLine === false ? 'offline' : 'loading';
+      syncLocationState();
+      if (navigator.onLine !== false) lookupOperatorAddress();
+      sosState.hospitalLoading = true;
+      renderSosPanel();
+      const ok = await loadHomeNearby(true).catch(() => false);
+      sosState.hospitalLoading = false;
+      sosState.hospitalError = !ok;
+      renderSosPanel();
+    } else {
+      sosState.hospitalError = true;
+      renderSosPanel();
+    }
+  });
 }
 async function shareEmergencyFromPhone() {
   const status = $('#sosPhoneShareStatus');
@@ -2526,7 +2560,7 @@ $('#deleteData').onclick = async () => {
     $('#yourName').value = ''; $('#operatorPeople').value = ''; $('#operatorEvent').value = '';
     $('#locLine').textContent = '';
     $('#demoBox').hidden = true; $('#sosPanel').hidden = true;
-    renderContacts(); renderWhatsappContacts(); renderCard(); renderShare(); renderWalk(); renderLocationIntro(); renderHomeNearby(); renderOfflineReady(); renderOperator();
+    renderContacts(); renderWhatsappContacts(); renderCard(); renderShare(); renderWalk(); renderLocationIntro(); renderHomeNearby(); renderOperator();
     status.textContent = t('deleteSuccess');
   } catch {
     status.textContent = t('deleteFail');
