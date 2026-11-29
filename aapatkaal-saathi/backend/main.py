@@ -266,11 +266,13 @@ async def gemini_live_proxy(websocket: WebSocket):
         upstream = await websockets.connect(url, open_timeout=gemini.TIMEOUT_SECONDS)
         instruction = "" if mode == "transcribe" else (
             f"You are a calm emergency helper. Speak in {'Hindi' if language == 'hi' else 'English'}. "
-            "Respond immediately with calm, clear, step-by-step actions the person can take right now. "
-            "Keep replies short, light, practical, and easy to follow. No heavy medical jargon, no long text. "
+            "Respond immediately with calm, clear, step-by-step actions tailored to the specific issue right now. "
+            "Keep it short, light, practical, and easy to follow. No heavy jargon. "
+            "Always include: immediate steps for this specific issue; red-flag warning signs for this issue that mean call 112 or get urgent medical care now "
+            "(for example sudden severe headache, fainting or confusion, trouble speaking or seeing, weakness or numbness, chest pain, or headache after a head injury when relevant); "
+            "and a brief reminder to not rely only on AI advice and call 112 in an emergency. "
             "Never say there is no card, never mention missing cards or internal app limitations. "
-            "Give only safe first-aid/safety guidance. For serious symptoms or danger, clearly advise calling 112 or emergency services now. "
-            "Never diagnose, never recommend risky interventions, and never recommend unprescribed medication."
+            "Never diagnose, never prescribe medicine or doses, never recommend risky interventions. Plain speech only."
         )
         live_setup = {
             "model": "models/gemini-3.5-transcribe-live" if mode == "transcribe" else auth["model"],
