@@ -46,6 +46,7 @@ class Settings:
     )
     # Overpass/Nominatim usage policies ask apps to identify themselves. Put a real contact here.
     contact: str = os.environ.get("CONTACT_EMAIL", "you@example.com")
+    database_url: str = os.environ.get("DATABASE_URL", "").strip()
     db_path: str = os.environ.get("DB_PATH", str(ROOT / "data" / "app.db"))
     overpass_urls = [
         u.strip()

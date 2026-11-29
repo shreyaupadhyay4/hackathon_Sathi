@@ -49,51 +49,38 @@ Hindi + English. Real OpenStreetMap data. Core app works without API keys.
 | **Walk with me** | Timer runs on the server. A one-time beep/vibration may remind you at one minute. Check in, extend, send a regular alert, or send a quiet contact alert. Alerts include map and live-track links; the latest battery percentage is included only when the browser provides it. |
 | **Works offline** | App shell, first-aid cards and the last nearby list are cached. Distances are recomputed from your current GPS |
 
+## Live URL
+
+**Production (Render):** https://hackathon-sathi.onrender.com
+
 ## Step-by-Step Live Deployment Guide
 
-### Option 1: Render (Recommended — 2 minutes)
-1. Push this repo to GitHub
-2. Go to [render.com](https://render.com) → **New** → **Blueprint**
-3. Connect your GitHub repo — Render auto-detects `render.yaml`
-4. Enter `CONTACT_EMAIL` when prompted (required by OSM usage policy)
-5. Click **Apply** — Render builds Docker image and deploys
-6. Your live HTTPS URL appears in ~2 minutes
-7. (Optional) Add `GEMINI_API_KEY` in Render dashboard → Environment for AI features
+### Option 1: Render (Recommended)
+1. Push repo to GitHub.
+2. Render → **New** → **Blueprint**, connect repo (`render.yaml` auto-detected).
+3. Set `CONTACT_EMAIL`. Optionally set `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `PUBLIC_BASE_URL`.
+4. Deploy. Verify `/api/health` and `/api/readyz`.
 
-### Option 2: Docker (Local or VPS)
+### Option 2: Docker
 ```bash
 docker build -t aapatkaal-saathi .
-docker run -p 8000:8000 -e CONTACT_EMAIL=you@example.com aapatkaal-saathi
+docker run -p 8000:8000 -e CONTACT_EMAIL=you@example.com -e PUBLIC_BASE_URL=https://your-domain aapatkaal-saathi
 ```
-Open http://localhost:8000
 
-### Option 3: Cloudflare Tunnel (Instant HTTPS for phone demos)
+### Option 3: Local
 ```bash
-# Terminal 1: Start app
-.\run.ps1   # or ./run.sh
-
-# Terminal 2: Create tunnel
-cloudflared tunnel --url http://localhost:8000
+# Windows: .\run.ps1
+# macOS/Linux: ./run.sh
+# or
+uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}
 ```
-Copy the HTTPS URL → set `PUBLIC_BASE_URL` in `.env` → restart app
-
-### Option 4: Local Development
-```bash
-# Windows
-.\run.ps1
-# macOS/Linux
-./run.sh
-```
-Open http://localhost:8000 (GPS requires HTTPS on mobile; use tunnel for phone testing)
 
 ### Post-Deploy Checklist
-- [ ] Visit `/api/health` — should return `{"ok": true}`
-- [ ] Visit `/api/readyz` — should return `{"ready": true}`
-- [ ] Test on real phone over HTTPS (GPS + nearby hospitals)
-- [ ] Test offline: airplane mode → first-aid cards still work
-- [ ] Test "Load Sample Incident (Panipat GPS)" button in demo mode
-- [ ] Verify Hindi voice: Android Settings → Text-to-speech → install Hindi
-- [ ] Create contacts AFTER deploying (SQLite resets on free-tier redeploy)
+- [ ] `/api/health` returns `ok:true`; `/api/readyz` reports `ready:true`.
+- [ ] Test on real phone over HTTPS (GPS, SOS, nearby hospitals).
+- [ ] Test offline: airplane mode keeps first-aid cards, 112/helpline quick-calls, and copy/SMS handover usable.
+- [ ] Test "Load Sample Incident (Panipat GPS)" in demo mode.
+- [ ] Create contacts after deploy on free-tier (SQLite ephemeral unless persistent disk/Postgres configured).
 
 ## Run it (2 minutes)
 

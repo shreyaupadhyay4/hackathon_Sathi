@@ -238,13 +238,11 @@ async def _generate(
         raise GeminiError("Gemini did not return a usable answer.") from error
 
 
-import re as _re
-
 def _plain_text(text: str) -> str:
     text = (text or "").replace("\r\n", "\n")
-    text = _re.sub(r"[*_`#>]+", "", text)
-    text = _re.sub(r"^\s*[-•]+\s*", "", text, flags=_re.MULTILINE)
-    text = _re.sub(r"\n{3,}", "\n\n", text)
+    text = re.sub(r"[*_`#>]+", "", text)
+    text = re.sub(r"^\s*[-•]+\s*", "", text, flags=re.MULTILINE)
+    text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
 
