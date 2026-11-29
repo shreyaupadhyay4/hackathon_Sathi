@@ -569,8 +569,8 @@ function applyLang() {
   if (langEn) { langEn.classList.toggle('active', lang === 'en'); langEn.setAttribute('aria-pressed', String(lang === 'en')); }
   if (langHi) { langHi.classList.toggle('active', lang === 'hi'); langHi.setAttribute('aria-pressed', String(lang === 'hi')); }
   $('#sos').setAttribute('aria-label', t('sosLabel'));
-  $('#call112').setAttribute('aria-label', t('call112Label'));
-  $('#call108').setAttribute('aria-label', t('call108Label'));
+  const c112 = $('#call112'); if (c112) c112.setAttribute('aria-label', t('call112Label'));
+  const c108 = $('#call108'); if (c108) c108.setAttribute('aria-label', t('call108Label'));
   $('#mainNav').setAttribute('aria-label', t('mainNavigation'));
   $('#tab-help').setAttribute('aria-label', t('tabHelp'));
   $('#mapSwitch').setAttribute('aria-label', t('mapProvider'));
@@ -594,14 +594,17 @@ function renderDemoBanner() {
   if (!banner) return;
   banner.hidden = !demoMode;
   if (demoMode) {
-    banner.textContent = t('demoBanner');
+    banner.innerHTML = '';
+    const msg = document.createElement('span');
+    msg.className = 'demo-msg';
+    msg.textContent = t('demoBanner');
     const btn = document.createElement('button');
     btn.id = 'loadSampleIncident';
-    btn.className = 'btn ghost wide';
+    btn.className = 'btn';
     btn.type = 'button';
     btn.textContent = t('loadSampleIncident');
     btn.onclick = loadSampleIncident;
-    banner.appendChild(btn);
+    banner.append(msg, btn);
   } else {
     banner.textContent = '';
   }

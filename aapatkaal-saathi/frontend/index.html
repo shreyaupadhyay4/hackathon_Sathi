@@ -4,21 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="strict-origin">
-<meta name="theme-color" content="#b3122a">
+<meta name="theme-color" content="#12141A">
 <title>Aapatkaal Saathi · आपातकाल साथी</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
+<div class="app-shell">
 <header class="top">
-  <div class="brand" data-i="appName">आपातकाल साथी</div>
-  <button id="langEn" class="lang active" aria-label="English" data-lang="en">English</button>
-  <button id="langHi" class="lang" aria-label="हिन्दी" data-lang="hi">हिन्दी</button>
-  <a id="call112" class="call112" href="tel:112" aria-label="Call emergency number 112"><span aria-hidden="true">📞</span> 112</a>
-  <a id="call108" class="call108" href="tel:108" aria-label="Call ambulance number 108; availability varies by state"><span aria-hidden="true">🚑</span> 108</a>
+  <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3 7.5-7 10-4-2.5-7-5-7-10V6l7-3z"/><path d="M12 8v8M8 12h8"/></svg></span><span data-i="appName">Aapatkaal Saathi</span></div>
+  <div class="lang-seg" role="group" aria-label="Language">
+    <button id="langEn" class="lang active" aria-label="English" data-lang="en">English</button>
+    <span class="lang-div" aria-hidden="true">|</span>
+    <button id="langHi" class="lang" aria-label="हिन्दी" data-lang="hi">हिन्दी</button>
+  </div>
 </header>
 
 <div id="demoBanner" class="demo-banner" role="region" aria-label="Demo mode" hidden></div>
@@ -34,11 +39,11 @@
       <p id="locLine" class="loc" role="status"></p>
     </div>
     <div class="emg-numbers" role="group" aria-label="Emergency helpline numbers">
-      <a class="emg-link" href="tel:112" aria-label="Call emergency number 112"><span aria-hidden="true">&#128222;</span> 112</a>
-      <a class="emg-link" href="tel:108" aria-label="Call ambulance 108"><span aria-hidden="true">&#128657;</span> 108</a>
-      <a class="emg-link" href="tel:181" aria-label="Women helpline 181"><span aria-hidden="true">&#128105;</span> 181</a>
-      <a class="emg-link" href="tel:1930" aria-label="Cyber crime 1930"><span aria-hidden="true">&#128187;</span> 1930</a>
-      <a class="emg-link" href="tel:15100" aria-label="Senior citizen 15100"><span aria-hidden="true">&#128116;</span> 15100</a>
+      <a class="emg-link" href="tel:112" aria-label="Call emergency number 112"><span class="emg-num">112</span><span class="emg-lbl">Emergency</span></a>
+      <a class="emg-link" href="tel:108" aria-label="Call ambulance 108"><span class="emg-num">108</span><span class="emg-lbl">Ambulance</span></a>
+      <a class="emg-link" href="tel:181" aria-label="Women helpline 181"><span class="emg-num">181</span><span class="emg-lbl">Women</span></a>
+      <a class="emg-link" href="tel:1930" aria-label="Cyber crime 1930"><span class="emg-num">1930</span><span class="emg-lbl">Cyber</span></a>
+      <a class="emg-link" href="tel:15100" aria-label="Senior citizen 15100"><span class="emg-num">15100</span><span class="emg-lbl">Legal</span></a>
     </div>
 
     <section id="locationIntro" class="box location-intro" aria-labelledby="locationTitle" hidden>
@@ -291,6 +296,7 @@
   <button data-tab="near"><span aria-hidden="true">🏥</span><b data-i="tabNear"></b></button>
   <button data-tab="walk"><span aria-hidden="true">🚶</span><b data-i="tabWalk"></b></button>
 </nav>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="/qr.js"></script>
 <script src="/app.js?v=41-features"></script>
