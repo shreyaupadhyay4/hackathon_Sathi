@@ -31,37 +31,38 @@
 
 <main id="main-content">
   <section id="tab-help" class="tab" aria-label="Emergency help">
-    <div class="sos-wrap">
-      <button id="sos" class="sos" aria-label="SOS"><span>SOS</span></button>
-      <p class="hint" data-i="sosHint"></p>
-      <p class="note" data-i="ambulanceNotice"></p>
-      <p id="locLine" class="loc" role="status"></p>
-    </div>
-    <div class="emg-numbers" role="group" aria-label="Emergency helpline numbers">
-      <a class="emg-link" href="tel:112" aria-label="Call emergency number 112"><span class="emg-num">112</span><span class="emg-lbl">Emergency</span></a>
-      <a class="emg-link" href="tel:108" aria-label="Call ambulance 108"><span class="emg-num">108</span><span class="emg-lbl">Ambulance</span></a>
-      <a class="emg-link" href="tel:181" aria-label="Women helpline 181"><span class="emg-num">181</span><span class="emg-lbl">Women</span></a>
-      <a class="emg-link" href="tel:1930" aria-label="Cyber crime 1930"><span class="emg-num">1930</span><span class="emg-lbl">Cyber</span></a>
-      <a class="emg-link" href="tel:15100" aria-label="Senior citizen 15100"><span class="emg-num">15100</span><span class="emg-lbl">Legal</span></a>
-    </div>
-
-    <section id="locationIntro" class="box location-intro" aria-labelledby="locationTitle" hidden>
-      <h2 id="locationTitle" data-i="locationTitle"></h2>
-      <p class="note" data-i="locationReason"></p>
-      <div class="row">
-        <button id="useLocation" class="btn go" data-i="useLocation"></button>
-        <button id="skipLocation" class="btn ghost" data-i="skipLocation"></button>
+    <div class="help-layout">
+      <div class="help-primary">
+        <div class="sos-wrap">
+          <button id="sos" class="sos" aria-label="SOS"><span>SOS</span></button>
+          <p class="hint" data-i="sosHint"></p>
+          <p class="note" data-i="ambulanceNotice"></p>
+          <p id="locLine" class="loc" role="status"></p>
+        </div>
+        <div class="emg-numbers" role="group" aria-label="Emergency helpline numbers">
+          <a class="emg-link" href="tel:112" aria-label="Call emergency number 112"><span class="emg-num">112</span><span class="emg-lbl">Emergency</span></a>
+          <a class="emg-link" href="tel:108" aria-label="Call ambulance 108"><span class="emg-num">108</span><span class="emg-lbl">Ambulance</span></a>
+          <a class="emg-link" href="tel:181" aria-label="Women helpline 181"><span class="emg-num">181</span><span class="emg-lbl">Women</span></a>
+          <a class="emg-link" href="tel:1930" aria-label="Cyber crime 1930"><span class="emg-num">1930</span><span class="emg-lbl">Cyber</span></a>
+          <a class="emg-link" href="tel:15100" aria-label="Senior citizen 15100"><span class="emg-num">15100</span><span class="emg-lbl">Legal</span></a>
+        </div>
+        <section id="locationIntro" class="box location-intro" aria-labelledby="locationTitle" hidden>
+          <h2 id="locationTitle" data-i="locationTitle"></h2>
+          <p class="note" data-i="locationReason"></p>
+          <div class="row">
+            <button id="useLocation" class="btn go" data-i="useLocation"></button>
+            <button id="skipLocation" class="btn ghost" data-i="skipLocation"></button>
+          </div>
+          <p id="locationIntroStatus" class="note" role="status" aria-live="polite" hidden></p>
+        </section>
+        <div id="manualLoc" class="box" hidden>
+          <label for="placeQ" data-i="searchPlace"></label>
+          <div class="row"><input id="placeQ" type="text"><button id="placeGo" class="btn" data-i="search"></button></div>
+          <div id="placeRes" role="status" aria-live="polite"></div>
+        </div>
+        <div id="sosPanel" class="box sospanel" role="region" hidden></div>
       </div>
-      <p id="locationIntroStatus" class="note" role="status" aria-live="polite" hidden></p>
-    </section>
-
-    <div id="manualLoc" class="box" hidden>
-      <label for="placeQ" data-i="searchPlace"></label>
-      <div class="row"><input id="placeQ" type="text"><button id="placeGo" class="btn" data-i="search"></button></div>
-      <div id="placeRes" role="status" aria-live="polite"></div>
-    </div>
-
-    <div id="sosPanel" class="box sospanel" role="region" hidden></div>
+      <div class="help-secondary">
 
     <section id="handoverCard" class="box handover" aria-labelledby="handoverTitle" hidden>
       <div class="row handover-head">
@@ -190,6 +191,8 @@
       <p id="shareStatus" class="note" hidden></p>
       <button id="shareStop" class="btn ghost wide" data-i="stopShare" hidden></button>
     </div>
+      </div>
+    </div>
   </section>
 
   <section id="tab-near" class="tab" aria-labelledby="nearTitle" hidden>
@@ -298,6 +301,6 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="/qr.js"></script>
-<script src="/app.js?v=43-layout"></script>
+<script src="/app.js?v=44-responsive"></script>
 </body>
 </html>
