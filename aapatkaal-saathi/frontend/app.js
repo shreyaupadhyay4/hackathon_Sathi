@@ -589,26 +589,43 @@ function applyLang() {
   $('#handoverAllergies').value = store.get('allergies', '');
   renderDemoBanner(); renderSampleModeBanner(); renderOfflineBanner(); renderLocationIntro(); renderHomeNearby(); renderChips(); renderCard(); renderNear(); renderContacts(); renderWhatsappContacts(); renderMinChips(); renderShare(); renderWalk(); renderOperator(); renderHandover();
 }
-function renderDemoBanner() {
-  const banner = $('#demoBanner');
-  if (!banner) return;
-  banner.hidden = !demoMode;
-  if (demoMode) {
-    banner.innerHTML = '';
+function renderStatusBar() {
+  const bar = $('#statusBar') || $('#demoBanner');
+  if (!bar) return;
+  const sampleActive = demoMode && sampleLocationActive;
+  const showDemo = demoMode && !sampleActive;
+  bar.hidden = !(showDemo || sampleActive);
+  bar.className = sampleActive ? 'status-bar sample' : 'status-bar';
+  bar.innerHTML = '';
+  if (!bar.hidden) {
     const msg = document.createElement('span');
-    msg.className = 'demo-msg';
-    msg.textContent = t('demoBanner');
-    const btn = document.createElement('button');
-    btn.id = 'loadSampleIncident';
-    btn.className = 'btn';
-    btn.type = 'button';
-    btn.textContent = t('loadSampleIncident');
-    btn.onclick = loadSampleIncident;
-    banner.append(msg, btn);
-  } else {
-    banner.textContent = '';
+    msg.className = 'status-msg';
+    msg.textContent = sampleActive
+      ? `Sample: Panipat GPS (${pos.lat.toFixed(3)}, ${pos.lon.toFixed(3)})`
+      : t('demoBanner');
+    const actions = document.createElement('span');
+    actions.className = 'status-actions';
+    if (showDemo) {
+      const btn = document.createElement('button');
+      btn.id = 'loadSampleIncident'; btn.type = 'button';
+      btn.textContent = t('loadSampleIncident');
+      btn.onclick = loadSampleIncident;
+      actions.appendChild(btn);
+    }
+    if (sampleActive) {
+      const btn = document.createElement('button');
+      btn.id = 'clearSample'; btn.type = 'button';
+      btn.textContent = t('clearSample');
+      btn.onclick = clearSampleMode;
+      actions.appendChild(btn);
+    }
+    bar.append(msg, actions);
   }
+  const oldSample = $('#sampleModeBanner');
+  if (oldSample && oldSample !== bar) { oldSample.hidden = true; oldSample.innerHTML = ''; }
 }
+function renderDemoBanner() { renderStatusBar(); }
+function renderSampleModeBanner() { renderStatusBar(); }
 function renderOfflineBanner() {
   const banner = $('#offlineBanner');
   if (!banner) return;
@@ -2353,8 +2370,7 @@ function clearSampleMode() {
   renderHomeNearby();
   renderOperator();
   renderSosPanel();
-  renderSampleModeBanner();
-  $('#sampleModeBanner').hidden = true;
+  renderStatusBar();
 }
 
 /* ------------------------------------------------------------ safety contacts */
