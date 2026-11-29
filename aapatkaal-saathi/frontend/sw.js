@@ -1,7 +1,7 @@
 // Offline shell: stale-while-revalidate for app files. API calls are never cached here
 // (the app keeps its own "last nearby list" in localStorage).
-const V = 'aapatkaal-v44';
-const SHELL = ['/', '/index.html', '/app.js?v=44-responsive', '/qr.js', '/style.css', '/firstaid.json', '/manifest.json', '/icon.svg', '/track.html'];
+const V = 'aapatkaal-v45';
+const SHELL = ['/', '/index.html', '/app.js?v=45-wide', '/qr.js', '/style.css', '/firstaid.json', '/manifest.json', '/icon.svg', '/track.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))));
