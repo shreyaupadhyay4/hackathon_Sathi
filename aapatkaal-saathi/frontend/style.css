@@ -191,3 +191,22 @@ details>summary{cursor:pointer;font-size:1.05rem;font-weight:800;min-height:48px
   .demo-banner button.btn,.demo-banner button{background:#ffe082;color:#111}
   .demo-banner button.btn:hover,.demo-banner button:hover{background:#fff3b0;color:#111}
 }
+
+/* Responder / Bystander mode */
+.responder-mode{position:fixed;inset:0;z-index:1000;background:#0b0d10;color:#F9FAFB;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.responder-mode[hidden]{display:none!important}
+.responder-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.responder-head strong{font-size:1.3rem;color:#F9FAFB}
+.responder-body{display:flex;flex-direction:column;gap:12px;flex:1}
+.responder-card{background:#16181D;border:1px solid #2D3139;border-radius:12px;padding:14px}
+.responder-label{font-size:.95rem;color:#9CA3AF;font-weight:800;text-transform:uppercase;letter-spacing:.03em;margin-bottom:4px}
+.responder-value{font-size:1.4rem;font-weight:800;line-height:1.4;word-break:break-word;color:#F9FAFB}
+.responder-value a{color:#93C5FD}
+.responder-pre{white-space:pre-wrap;font:700 1.2rem/1.5 system-ui,sans-serif;margin:0;color:#E5E7EB;word-break:break-word}
+.responder-hint{color:#D1D5DB;font-size:1rem;margin:0}
+.responder-actions{display:flex;flex-direction:column;gap:10px;margin-top:auto;padding-bottom:env(safe-area-inset-bottom)}
+.responder-call{font-size:1.8rem;min-height:72px;background:#DC2626;color:#fff}
+/* Walk check-in */
+.checkin-box{background:#3a1015;border:2px solid #DC2626;border-radius:12px;padding:14px;margin:10px 0}
+.checkin-msg{font-size:1.2rem;font-weight:900;color:#F9FAFB;margin:0 0 10px}
+.checkin-box .note{color:#FECACA}

@@ -72,7 +72,25 @@
       <pre id="handoverSummary" class="handover-summary"></pre>
       <div id="handoverQr" class="handover-qr" role="img"></div>
       <p id="handoverStatus" class="note" role="status" aria-live="polite"></p>
+      <div class="row">
+        <button id="handoverCopy" class="btn ghost wide" type="button" data-i="handoverCopy"></button>
+        <button id="handoverShare" class="btn ghost wide" type="button" data-i="handoverShare"></button>
+      </div>
+      <button id="handoverResponder" class="btn go wide" type="button" data-i="showResponder"></button>
     </section>
+
+    <div id="responderMode" class="responder-mode" hidden>
+      <div class="responder-head">
+        <strong data-i="responderTitle"></strong>
+        <button id="responderClose" class="btn ghost" type="button" data-i="close"></button>
+      </div>
+      <div id="responderBody" class="responder-body"></div>
+      <div class="responder-actions">
+        <a class="btn danger wide responder-call" href="tel:112">📞 112</a>
+        <button id="responderSpeak" class="btn go wide" type="button" data-i="responderSpeak"></button>
+        <button id="responderStop" class="btn ghost wide" type="button" data-i="stop" hidden></button>
+      </div>
+    </div>
 
     <section id="homeNearby" class="box" aria-labelledby="homeNearbyTitle" hidden>
       <h2 id="homeNearbyTitle" data-i="homeNearbyTitle"></h2>
@@ -235,6 +253,14 @@
     <div id="walkRun" class="box walkrun" hidden>
       <div id="countdown" class="countdown" role="timer" aria-label="Time remaining">0:00</div>
       <p id="walkMsg" class="note" role="status" aria-live="polite"></p>
+      <div id="walkCheckin" class="checkin-box" hidden>
+        <p id="walkCheckinMsg" class="checkin-msg" role="status" aria-live="assertive"></p>
+        <div class="row">
+          <button id="btnCheckinOk" class="btn go" type="button" data-i="imSafe"></button>
+          <button id="btnCheckinHelp" class="btn danger" type="button" data-i="needHelpNow"></button>
+        </div>
+        <p id="walkCheckinTimer" class="note"></p>
+      </div>
       <button id="btnSafe" class="btn go wide" data-i="imSafe"></button>
       <div class="row">
         <button id="btnExtend" class="btn ghost" data-i="plus10"></button>
@@ -267,6 +293,6 @@
 </nav>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="/qr.js"></script>
-<script src="/app.js?v=40-gemini-fix"></script>
+<script src="/app.js?v=41-features"></script>
 </body>
 </html>

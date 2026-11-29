@@ -55,6 +55,12 @@ const TXT = {
     handoverIncident: 'Incident', handoverStarted: 'SOS started', handoverSymptoms: 'Symptoms / voice or text summary',
     handoverMedicine: 'Medicine strip label (if read)', handoverNotRecorded: 'Not recorded',
     handoverQrShort: 'Some long fields are shortened in the QR code; use the full summary above.',
+    handoverCopy: 'Copy summary', handoverShare: 'Share summary', handoverCopied: 'Summary copied.',
+    showResponder: 'Show to Responder / Bystander', responderTitle: 'Show to Responder', responderSpeak: '🔊 Speak Aloud',
+    responderStop: 'Stop speaking', responderHint: 'Show this screen to a bystander or paramedic.',
+    needHelpNow: 'I need help now', checkinTitle: 'Are you okay?', checkinBody: 'Tap "I\'m safe" within 30 seconds, or we will alert your contacts.',
+    checkinCountdown: 'Alert in {s}s if no response',
+    avoidNow: 'Avoid right now',
     helperToggle: 'Bystander Helper Mode', helperYou: 'You: Call 112 and read the location script.',
     helperOne: 'Helper 1: Warn oncoming traffic 50 m back to prevent another crash.',
     helperTwo: 'Helper 2: Keep the crowd back for airflow. Do NOT move the victim’s neck or spine.',
@@ -255,6 +261,12 @@ const TXT = {
     handoverIncident: 'घटना', handoverStarted: 'SOS शुरू हुआ', handoverSymptoms: 'लक्षण / आवाज़ या लिखा सारांश',
     handoverMedicine: 'दवा की स्ट्रिप पर लिखा नाम (यदि पढ़ा हो)', handoverNotRecorded: 'दर्ज नहीं',
     handoverQrShort: 'QR कोड में कुछ लंबी जानकारी छोटी की गई है; पूरा सारांश ऊपर देखें।',
+    handoverCopy: 'सारांश कॉपी करें', handoverShare: 'सारांश साझा करें', handoverCopied: 'सारांश कॉपी हो गया।',
+    showResponder: 'रेस्पॉन्डर / सहायता करने वाले को दिखाएँ', responderTitle: 'रेस्पॉन्डर को दिखाएँ', responderSpeak: '🔊 ज़ोर से पढ़ें',
+    responderStop: 'पढ़ना रोकें', responderHint: 'यह स्क्रीन सहायता करने वाले या पैरामेडिक को दिखाएँ।',
+    needHelpNow: 'मुझे अभी मदद चाहिए', checkinTitle: 'क्या आप ठीक हैं?', checkinBody: '30 सेकंड में "मैं सुरक्षित हूँ" दबाएँ, नहीं तो आपके संपर्कों को अलर्ट जाएगा।',
+    checkinCountdown: 'जवाब न मिलने पर {s} सेकंड में अलर्ट',
+    avoidNow: 'अभी यह न करें',
     helperToggle: 'आसपास के लोगों को काम बाँटें',
     helperYou: 'आप: 112 पर कॉल करें और लोकेशन वाली स्क्रिप्ट पढ़ें।',
     helperOne: 'सहायक 1: दूसरी टक्कर रोकने के लिए 50 मीटर पीछे से आती गाड़ियों को चेतावनी दें।',
@@ -441,6 +453,7 @@ waContacts = waContacts.filter(c => c && typeof c.label === 'string' && typeof c
 let editingWaContact = null;
 let share = store.get('share', null);     // {token,key,url}
 let walkSt = store.get('walk', null);     // {id,deadline,track,status,sent}
+let walkCheckin = {active:false, endsAt:0, interval:null, promptedFor:null};
 let shareTimer = null, walkTimers = [], watchId = null, demoMode = false;
 let demoSession = store.get('demoSession', '');
 let demoSessionExpires = store.get('demoSessionExpires', 0);
@@ -1638,6 +1651,38 @@ $('#handoverAllergies').addEventListener('input', event => {
   renderHandover();
 });
 $('#handoverClose').onclick = () => { $('#handoverCard').hidden = true; };
+function handoverShareText() {
+  const summary = $('#handoverSummary').textContent.trim();
+  const map = pos ? `https://maps.google.com/?q=${pos.lat},${pos.lon}` : '';
+  return [t('handoverTitle'), '', summary, map ? `\nMap: ${map}` : '', `\n${t('responderHint')}`].join('\n').trim();
+}
+$('#handoverCopy').onclick = async () => {
+  const text = handoverShareText();
+  try { await navigator.clipboard.writeText(text); $('#handoverStatus').textContent = t('handoverCopied'); }
+  catch { $('#handoverStatus').textContent = text; }
+};
+$('#handoverShare').onclick = async () => {
+  const text = handoverShareText();
+  try { if (navigator.share) await navigator.share({title: t('handoverTitle'), text}); else await navigator.clipboard.writeText(text); $('#handoverStatus').textContent = t('handoverCopied'); }
+  catch (e) { if (e.name !== 'AbortError') $('#handoverStatus').textContent = e.message; }
+};
+$('#handoverResponder').onclick = () => { renderResponderMode(); $('#responderMode').hidden = false; };
+$('#responderClose').onclick = () => { $('#responderMode').hidden = true; stopSpeak(); $('#responderStop').hidden = true; };
+$('#responderSpeak').onclick = () => {
+  const text = $('#responderBody').innerText || $('#responderBody').textContent || '';
+  speak([text]); $('#responderStop').hidden = false;
+};
+$('#responderStop').onclick = () => { stopSpeak(); $('#responderStop').hidden = true; };
+function renderResponderMode() {
+  const incident = curCard?.title[lang] || t('waGeneric');
+  const map = pos ? `https://maps.google.com/?q=${pos.lat},${pos.lon}` : (lang === 'hi' ? 'लोकेशन उपलब्ध नहीं' : 'Location unavailable');
+  const summary = $('#handoverSummary').textContent.trim() || '';
+  $('#responderBody').innerHTML = `
+    <div class="responder-card"><div class="responder-label">${t('handoverIncident')}</div><div class="responder-value">${esc(incident)}</div></div>
+    <div class="responder-card"><div class="responder-label">GPS / Map</div><div class="responder-value">${esc(pos ? `${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)}` : '')} ${map ? `<a href="${esc(map)}" target="_blank" rel="noopener">${esc(map)}</a>` : esc(map)}</div></div>
+    <div class="responder-card"><div class="responder-label">${t('handoverTitle')}</div><pre class="responder-pre">${esc(summary)}</pre></div>
+    <p class="responder-hint">${esc(t('responderHint'))}</p>`;
+}
 function pacerTime(seconds) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
@@ -2074,7 +2119,15 @@ function renderSosPanel() {
   ensureFacilityChecks(best ? [best] : []);
   const quickCards = cards.map(card =>
     `<button class="chip" type="button" data-sos-card="${esc(card.id)}"><i aria-hidden="true">${esc(card.icon)}</i>${esc(card.title[lang])}</button>`).join('');
-  const smsBody = `SOS ${curCard?.id || 'emergency'} ${pos ? `${pos.lat},${pos.lon}` : 'no-gps'} battery ${batteryPercent() ?? '?'}%`.slice(0, 160);
+  const mapLink = pos ? `https://maps.google.com/?q=${pos.lat},${pos.lon}` : '';
+  const issue = curCard?.title[lang] || t('waGeneric');
+  const smsBody = [
+    `SOS ${issue}`,
+    pos ? `GPS: ${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)}` : 'GPS: unavailable',
+    mapLink ? `Map: ${mapLink}` : '',
+    `Battery: ${batteryPercent() ?? '?'}%`,
+    'Need urgent help. Call 112 if possible.',
+  ].filter(Boolean).join('\n');
   let html = `<div class="panic-panel-head"><h2 style="margin:0">${t('panicTitle')}</h2><span class="badge" style="background:#DC2626;color:#FFFFFF">${t('emergency')}</span></div>
     <a class="btn danger wide panic-call" href="tel:112" aria-label="${t('call112Label')}"><span aria-hidden="true">📞</span> 112</a>
     <h3>${t('panicCallScript')}</h3>
@@ -2453,12 +2506,18 @@ function renderMinChips() {
     `<button class="chip ${m === walkMin ? 'on' : ''}" data-m="${m}" aria-pressed="${m === walkMin}">${m === 1 ? t('demo1') : m + ' ' + t('min')}</button>`).join('');
   $('#minChips').querySelectorAll('button').forEach(b => b.onclick = () => { walkMin = +b.dataset.m; store.set('walkMin', walkMin); renderMinChips(); });
 }
+function clearWalkCheckin() {
+  walkCheckin.active = false;
+  if (walkCheckin.interval) { clearInterval(walkCheckin.interval); walkCheckin.interval = null; }
+  const box = $('#walkCheckin'); if (box) box.hidden = true;
+}
 async function startWalk(fromSample = false) {
   if (fromSample && !demoMode) return;
   unlockWalkReminderAudio();
   if (!pos) await ensureLocation(); if (!pos) return alert(t('needLoc'));
   if (!joinedCodes().length && !fromSample && !confirm(t('noJoined'))) return;
   try {
+    clearWalkCheckin();
     const w = await api('/api/walk', {minutes: walkMin, codes: joinedCodes(), lat: pos.lat, lon: pos.lon, name: myName(), battery: batteryPercent()});
     walkSt = {id: w.id, track: w.track, deadline: w.deadline * 1000, status: 'active', sent: 0, reminderDone: false};
     store.set('walk', walkSt); runWalk(); renderWalk();
@@ -2483,6 +2542,28 @@ function syncWalk(w) {
   if (!['active', 'alerting'].includes(w.status)) { walkTimers.forEach(clearInterval); walkTimers = []; }
   renderWalk(); if (w.status === 'alerted') pollDemo();
 }
+async function triggerWalkCheckin() {
+  if (!walkSt || walkSt.status !== 'active' || walkCheckin.active) return;
+  walkCheckin.active = true;
+  walkCheckin.promptedFor = walkSt.deadline;
+  walkCheckin.endsAt = Date.now() + 30000;
+  try { await api(`/api/walk/${walkSt.id}/extend`, {minutes: 1}); } catch {}
+  $('#walkCheckin').hidden = false;
+  $('#walkCheckinMsg').textContent = t('checkinBody');
+  if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]);
+  playWalkReminderSound();
+  if (walkCheckin.interval) clearInterval(walkCheckin.interval);
+  walkCheckin.interval = setInterval(() => {
+    if (!walkCheckin.active) return;
+    const left = Math.max(0, Math.ceil((walkCheckin.endsAt - Date.now()) / 1000));
+    $('#walkCheckinTimer').textContent = t('checkinCountdown', {s: left});
+    if (left <= 0) {
+      clearWalkCheckin();
+      if (walkSt?.status === 'active') walkAct('panic');
+    }
+  }, 500);
+  $('#walkCheckinTimer').textContent = t('checkinCountdown', {s: 30});
+}
 function renderWalk() {
   const run = !!walkSt; $('#walkSetup').hidden = run; $('#walkRun').hidden = !run; if (!run) return;
   const left = Math.max(0, Math.round((walkSt.deadline - Date.now()) / 1000));
@@ -2500,13 +2581,17 @@ function renderWalk() {
   $('#btnSafe').setAttribute('aria-label', $('#btnSafe').textContent);
   $('#btnSafe').disabled = walkSt.status === 'alerting';
   $('#btnExtend').hidden = $('#btnPanic').hidden = $('#btnDuress').hidden = walkSt.status !== 'active';
+  $('#walkCheckin').hidden = !(walkCheckin.active && walkSt.status === 'active');
+  if (walkSt.status !== 'active') clearWalkCheckin();
   if (walkSt.status === 'active' && left > 0 && left <= 60 && !walkSt.reminderDone) {
     walkSt.reminderDone = true;
     store.set('walk', walkSt);
     if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
     playWalkReminderSound();
   }
-  if (walkSt.status === 'active' && left === 0) setTimeout(() => walkSt && api(`/api/walk/${walkSt.id}`, undefined, 'GET').then(syncWalk).catch(() => {}), 6000);
+  if (walkSt.status === 'active' && left === 0 && walkCheckin.promptedFor !== walkSt.deadline) {
+    triggerWalkCheckin();
+  }
 }
 async function walkAct(action, body) {
   if (!walkSt) return;
@@ -2519,14 +2604,26 @@ async function walkAct(action, body) {
 $('#btnSafe').onclick = async () => {
   if (walkSt?.status === 'alerting') return;
   if (walkSt && walkSt.status === 'active') {
+    clearWalkCheckin();
     const state = await walkAct('safe');
     if (!state || state.status === 'active' || state.status === 'alerting') return;
   }
   walkSt = null; store.set('walk', null); walkTimers.forEach(clearInterval); renderWalk();
 };
-$('#btnExtend').onclick = () => walkAct('extend', {minutes: 10});
-$('#btnPanic').onclick = () => walkAct('panic');
+$('#btnExtend').onclick = () => { clearWalkCheckin(); walkAct('extend', {minutes: 10}); };
+$('#btnPanic').onclick = () => { clearWalkCheckin(); walkAct('panic'); };
 $('#btnDuress').onclick = () => walkAct('duress');
+$('#btnCheckinOk').onclick = async () => {
+  if (!walkSt) return;
+  clearWalkCheckin();
+  const state = await walkAct('safe');
+  if (!state || state.status === 'active' || state.status === 'alerting') return;
+  walkSt = null; store.set('walk', null); walkTimers.forEach(clearInterval); renderWalk();
+};
+$('#btnCheckinHelp').onclick = async () => {
+  clearWalkCheckin();
+  await walkAct('panic');
+};
 
 $('#deleteData').onclick = async () => {
   if (!confirm(t('deleteConfirm'))) return;
