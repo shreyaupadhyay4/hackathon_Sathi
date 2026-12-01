@@ -9,10 +9,10 @@
 html{font-size:100%;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--paper);color:var(--ink);
   font:1rem/1.5 "Inter",system-ui,-apple-system,"Segoe UI","Noto Sans Devanagari","Nirmala UI",Roboto,sans-serif;
-  padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .app-shell{width:100%;max-width:none;margin:0;min-height:100vh;background:#0E1117;position:relative;padding-top:12px}
-main{width:100%;max-width:var(--shell);margin:0 auto;padding:12px 16px 84px;box-sizing:border-box}
-@media(min-width:768px){main{padding:14px 24px 84px}.app-shell{padding-top:16px}}
+main{width:100%;max-width:var(--shell);margin:0 auto;padding:14px 16px 88px;box-sizing:border-box}
+@media(min-width:768px){main{padding:16px 24px 88px}.app-shell{padding-top:16px}}
 h2{font-size:1.1rem;margin:22px 0 10px;font-weight:700;letter-spacing:-.01em}
 h3{margin:0 0 8px;font-size:1.05rem;font-weight:700}
 h4{margin:16px 0 6px;font-size:.95rem;font-weight:700}
@@ -61,15 +61,15 @@ a{color:inherit}
 .loc::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(16,185,129,.2);flex:0 0 8px}
 .loc:empty{display:none}
 
-.help-layout{display:flex;flex-direction:column;gap:0}
+.help-layout{display:flex;flex-direction:column;gap:16px}
 .help-primary,.help-secondary{min-width:0}
 @media(min-width:900px){
-  .help-layout{display:grid;grid-template-columns:minmax(340px,440px) minmax(0,1fr);gap:24px;align-items:start}
+  .help-layout{display:grid;grid-template-columns:minmax(340px,440px) minmax(0,1fr);gap:28px;align-items:start}
   .help-primary{position:sticky;top:84px}
   .help-secondary > h2:first-child{margin-top:0}
 }
 @media(min-width:1200px){
-  .help-layout{gap:28px}
+  .help-layout{gap:32px}
 }
 .emg-numbers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:8px 0 10px}
 .emg-link{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:60px;padding:8px 2px;border-radius:12px;background:#161922;border:1px solid #262B38;color:#F3F4F6;text-decoration:none;transition:all .15s}
@@ -79,16 +79,16 @@ a{color:inherit}
 @media(max-width:400px){.emg-numbers{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.emg-link{min-height:56px;padding:6px 1px}.emg-num{font-size:.9rem}.emg-lbl{font-size:.58rem}}
 
 .box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0}
-.sospanel{border:1px solid rgba(220,38,38,.45);border-radius:14px;background:#16181D;color:#F9FAFB;box-shadow:0 0 0 4px rgba(220,38,38,0.08);margin-bottom:20px}
+.sospanel{border:1px solid rgba(220,38,38,.45);border-radius:14px;background:#16181D;color:#F9FAFB;box-shadow:0 0 0 4px rgba(220,38,38,0.08);margin-bottom:20px;padding:14px}
 .sospanel h2,.sospanel h3,.sospanel h4,.sospanel strong,.sospanel p,.sospanel li,.sospanel span,.sospanel div{color:inherit}
-.sospanel h2{margin:10px 0 6px;font-size:1.02rem}
-.sospanel h3{margin:10px 0 6px;font-size:.98rem}
-.sospanel .note{color:#D1D5DB;margin:4px 0}
+.sospanel h2{margin:8px 0 4px;font-size:1rem}
+.sospanel h3{margin:8px 0 4px;font-size:.96rem}
+.sospanel .note{color:#D1D5DB;margin:3px 0;font-size:.88rem}
 .sospanel .btn.ghost{color:#F9FAFB;border-color:#3B4558;background:#1E2430}
 .sospanel .btn.ghost:hover{background:#283040}
 .sospanel input,.sospanel textarea,.sospanel select{background:#0F1115;color:#F9FAFB;border:1px solid #2D3139}
-.panic-call{font-size:1.5rem;min-height:60px;box-shadow:0 4px 0 #991B1B;padding:12px 10px;box-sizing:border-box;width:100%;max-width:100%;background:#DC2626;color:#FFFFFF;border-radius:12px;margin-bottom:8px}
-.sos-script{white-space:pre-wrap;font-size:.98rem;font-weight:600;line-height:1.5;border:1px solid #2D3139;border-radius:12px;background:#0F1115;color:#E5E7EB;padding:10px 12px;margin:4px 0 8px;box-sizing:border-box}
+.panic-call{font-size:1.45rem;min-height:58px;box-shadow:0 4px 0 #991B1B;padding:10px;box-sizing:border-box;width:100%;max-width:100%;background:#DC2626;color:#FFFFFF;border-radius:12px;margin:4px 0 6px}
+.sos-script{white-space:pre-wrap;font-size:.96rem;font-weight:600;line-height:1.45;border:1px solid #2D3139;border-radius:12px;background:#0F1115;color:#E5E7EB;padding:10px 12px;margin:2px 0 6px;box-sizing:border-box}
 .sos-quick-chips{grid-template-columns:repeat(3,1fr)}
 .sos-quick-chips .chip{min-height:64px}
 .role-cards{display:grid;gap:8px}
