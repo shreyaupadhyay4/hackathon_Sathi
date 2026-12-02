@@ -57,10 +57,18 @@ def start(
 
 async def fire_alert(w: dict, reason: str) -> int:
     if w["status"] == "active":
-        if db.run(
-            "UPDATE walks SET status='alerting',alert_reason=? WHERE id=? AND status='active'",
-            (reason, w["id"]),
-        ) != 1:
+        if reason == "timer":
+            changed = db.run(
+                "UPDATE walks SET status='alerting',alert_reason=? "
+                "WHERE id=? AND status='active' AND deadline<=?",
+                (reason, w["id"], time.time()),
+            )
+        else:
+            changed = db.run(
+                "UPDATE walks SET status='alerting',alert_reason=? WHERE id=? AND status='active'",
+                (reason, w["id"]),
+            )
+        if changed != 1:
             return 0
     elif w["status"] != "alerting":
         return 0

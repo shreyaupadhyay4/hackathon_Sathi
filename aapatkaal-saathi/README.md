@@ -11,7 +11,7 @@ Hindi + English. Real OpenStreetMap data. Core app works without API keys.
 |---|---|
 | **SOS / Golden 10-Minute Help** | One-tap SOS gets GPS, shows 112 call script (Hindi+English), SMS/copy/share handover, nearby hospitals, quick first-aid cards, responder/bystander mode, ER handover QR |
 | **Emergency helplines** | Quick-call cards for 112 (Emergency), 108 (Ambulance), 181 (Women), 1930 (Cyber), 15100 (Legal) |
-| **What is happening? / Gemini** | Optional Gemini text/voice guidance: immediate steps tailored to issue, 2-3 "Avoid right now" guardrails, issue-specific red flags, 112 reminder. No diagnosis/prescribing/doses |
+| **What is happening? / Gemini** | Optional Gemini text/voice guidance: practical immediate steps tailored to the issue, red flags, concise "what not to do" guardrails, and a 112 reminder. No diagnosis or medicine/dosage prescriptions |
 | **Gemini Live** | Live voice session via app WebSocket relay to Gemini; clean mic permission/error states; same safety guardrails |
 | **Medicine label reader** | Photo sent to Gemini vision model; extracts visible name/strength/expiry/warnings only; unclear -> pharmacist/clinician |
 | **Nearby services** | Overpass/Nominatim with fallbacks, caching, timeout handling; hospitals/clinics/pharmacies/police; Google Maps/Osm links; community open/closed checks |
@@ -43,26 +43,27 @@ See `.env.example`. Key vars:
 |---|---|
 | `TELEGRAM_BOT_TOKEN` | Real Telegram alerts; empty = demo mode |
 | `GEMINI_API_KEY` | Optional Gemini text/voice/vision; core app works without it |
-| `GEMINI_MODEL` | Default `gemini-3.5-flash-lite` |
-| `GEMINI_VISION_MODEL` | Medicine photo OCR; defaults to `GEMINI_MODEL` |
+| `GEMINI_MODEL` | Text-guidance model; default `gemini-3.5-flash-lite` |
+| `GEMINI_VISION_MODEL` | Medicine-label vision model; independently defaults to `gemini-3.5-flash-lite` |
 | `PUBLIC_BASE_URL` | Trusted public HTTPS URL for share links (Render auto-detected if set) |
 | `CONTACT_EMAIL` | Required by OSM Overpass/Nominatim usage policy |
 | `FORWARDED_ALLOW_IPS` | Trusted proxy IPs; Render blueprint uses `*` at managed edge |
 | `DB_PATH` | SQLite path (default `data/app.db`) |
-| `DATABASE_URL` | Optional PostgreSQL URL placeholder (SQLite default when empty) |
+| `DATABASE_URL` | Reserved for future use; the current data layer does not use it |
 | `CORS_ORIGINS` | Optional comma-separated origins; empty = same-origin |
 
 ## Local Run
 
-```bash
+```powershell
 cd aapatkaal-saathi
 python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r backend/requirements.txt
-copy .env.example .env   # or cp
-uvicorn backend.main:app --host 0.0.0.0 --port 8000
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r backend/requirements.txt
+Copy-Item .env.example .env
+python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
 ```
+
+On macOS or Linux, use `source .venv/bin/activate` and `cp .env.example .env` instead.
 
 Or use `run.ps1` / `run.sh`. GPS on phones requires HTTPS; use Cloudflare tunnel for device testing:
 
@@ -79,7 +80,7 @@ cloudflared tunnel --url http://localhost:8000
 
 Render start command (Dockerfile): `uvicorn backend.main:app --host 0.0.0.0 --port ${PORT} --workers 1 --proxy-headers --forwarded-allow-ips="${FORWARDED_ALLOW_IPS:-127.0.0.1}" --no-access-log`
 
-**Free-tier notes:** SQLite data is ephemeral on redeploy/spin-down; first request after idle can take ~1 minute (cold start). Create contacts after deploy. For production persistence, use managed Postgres (`DATABASE_URL`) and durable job/worker setup.
+**Free-tier notes:** The Render Blueprint has no persistent disk, so SQLite data can be lost on restart, redeploy, or spin-down; the first request after inactivity may take about a minute. The application currently uses SQLite (`DB_PATH`); `DATABASE_URL` is reserved and does not enable PostgreSQL. This free-tier deployment is a demo, not durable emergency infrastructure.
 
 ## Verification
 

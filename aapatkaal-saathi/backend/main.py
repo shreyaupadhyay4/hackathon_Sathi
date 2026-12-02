@@ -29,7 +29,14 @@ async def lifespan(app: FastAPI):
     # Warn if multiple workers might be running (in-memory rate limits / single poller)
     import os
     worker_count = os.environ.get("WEB_CONCURRENCY", "1")
-    if int(worker_count) > 1:
+    try:
+        parsed_worker_count = int(worker_count)
+    except ValueError:
+        parsed_worker_count = 1
+        logging.getLogger("lifespan").warning(
+            "Invalid WEB_CONCURRENCY=%r; assuming one worker.", worker_count
+        )
+    if parsed_worker_count != 1:
         logging.getLogger("lifespan").warning(
             "WEB_CONCURRENCY=%s detected. In-memory rate limits and single Telegram poller "
             "assume 1 worker. Set WEB_CONCURRENCY=1 for correct behavior.",
@@ -290,15 +297,14 @@ async def gemini_live_proxy(websocket: WebSocket):
             f"You are a calm emergency helper. Speak in {'Hindi' if language == 'hi' else 'English'}. "
             "Respond immediately with calm, clear, step-by-step actions tailored to the specific issue right now. "
             "Keep it short, light, practical, and easy to follow. No heavy jargon. "
-            "Always include: immediate steps for this specific issue; 2-3 ultra-short 'Avoid right now' items tailored to the issue; "
-            "red-flag warning signs for this issue that mean call 112 or get urgent medical care now "
-            "(for example sudden severe headache, fainting or confusion, trouble speaking or seeing, weakness or numbness, chest pain, or headache after a head injury when relevant); "
-            "and a brief reminder to not rely only on AI advice and call 112 in an emergency. "
+            "In every reply, give immediate steps for this specific issue, 2-3 concise 'Avoid right now' guardrails, "
+            "and clear warning signs specific to this issue that require an immediate 112 call or emergency care. "
+            "Say to call 112 in an emergency and not to rely only on AI advice. "
             "Never say there is no card, never mention missing cards or internal app limitations. "
             "Never diagnose, never prescribe medicine or doses, never recommend risky interventions. Plain speech only."
         )
         live_setup = {
-            "model": "models/gemini-3.5-transcribe-live" if mode == "transcribe" else auth["model"],
+            "model": auth["model"],
             "generationConfig": {"responseModalities": ["TEXT"] if mode == "transcribe" else ["AUDIO"]},
             "inputAudioTranscription": {},
         }

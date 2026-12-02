@@ -218,6 +218,49 @@ def test_nominatim_fallback_covers_clinics_and_police(monkeypatch):
     assert result["results"]["police"][0]["name"] == "Local Police Station"
 
 
+def test_nearby_overpass_deadline_uses_nominatim_fallback(monkeypatch):
+    import asyncio
+
+    monkeypatch.setattr(overpass, "_cache", {})
+    monkeypatch.setattr(overpass, "NEARBY_QUERY_DEADLINE", 0.05)
+    monkeypatch.setattr(overpass, "NEARBY_OVERPASS_DEADLINE", 0.01)
+
+    async def slow_overpass(*_args, **_kwargs):
+        await asyncio.sleep(0.03)
+
+    async def fallback(lat, lon, types):
+        return {
+            "center": {"lat": lat, "lon": lon},
+            "results": {kind: [] for kind in types},
+            "source": "Nominatim fallback",
+        }
+
+    monkeypatch.setattr(overpass, "_overpass", slow_overpass)
+    monkeypatch.setattr(overpass, "nearby_nominatim", fallback)
+    result = asyncio.run(overpass.nearby(26.45, 80.35, ["hospital"]))
+    assert result["source"] == "Nominatim fallback"
+
+
+def test_nearby_deadline_includes_nominatim_fallback(monkeypatch):
+    import asyncio
+    import pytest
+
+    monkeypatch.setattr(overpass, "_cache", {})
+    monkeypatch.setattr(overpass, "NEARBY_QUERY_DEADLINE", 0.02)
+    monkeypatch.setattr(overpass, "NEARBY_OVERPASS_DEADLINE", 0.01)
+
+    async def unavailable(*_args, **_kwargs):
+        raise RuntimeError("Overpass unavailable")
+
+    async def slow_nominatim(*_args, **_kwargs):
+        await asyncio.sleep(0.03)
+
+    monkeypatch.setattr(overpass, "_overpass", unavailable)
+    monkeypatch.setattr(overpass, "nearby_nominatim", slow_nominatim)
+    with pytest.raises(asyncio.TimeoutError):
+        asyncio.run(overpass.nearby(26.45, 80.35, ["hospital"]))
+
+
 def test_nearby_returns_stale_last_good_result_when_overpass_fails(monkeypatch):
     import asyncio
     import time
@@ -273,6 +316,8 @@ def test_nominatim_reverse_cache_and_global_request_spacing(monkeypatch):
         clock[0] += delay
 
     class Response:
+        status_code = 200
+
         def raise_for_status(self):
             return None
 
@@ -307,6 +352,72 @@ def test_nominatim_reverse_cache_and_global_request_spacing(monkeypatch):
     assert delays == [1.1]
 
 
+def test_nominatim_retries_transient_response_with_policy_spacing(monkeypatch):
+    import asyncio
+    import httpx
+
+    clock = [100.0]
+    starts = []
+    delays = []
+    responses = [503, 200]
+    monkeypatch.setattr(overpass, "_geo_cache", {})
+    monkeypatch.setattr(overpass, "_nominatim_last_request", 0.0)
+    monkeypatch.setattr(overpass.time, "monotonic", lambda: clock[0])
+
+    async def fake_sleep(delay):
+        delays.append(delay)
+        clock[0] += delay
+
+    class Response:
+        def __init__(self, status_code):
+            self.status_code = status_code
+            self.headers = {"Retry-After": "0.1"}
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise httpx.HTTPStatusError(
+                    "temporary error", request=None, response=None
+                )
+
+        def json(self):
+            return {"display_name": "OSM road"}
+
+    class Client:
+        def __init__(self, **_kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def get(self, *_args, **_kwargs):
+            starts.append(clock[0])
+            return Response(responses.pop(0))
+
+    monkeypatch.setattr(httpx, "AsyncClient", Client)
+    monkeypatch.setattr(overpass.asyncio, "sleep", fake_sleep)
+    result = asyncio.run(overpass._nominatim("/reverse", {"lat": 1, "lon": 2}))
+    assert result == {"display_name": "OSM road"}
+    assert len(starts) == 2 and starts[1] - starts[0] >= 1.099
+    assert abs(sum(delays) - 1.1) < 1e-6
+
+
+def test_geocode_has_an_overall_nominatim_deadline(monkeypatch):
+    import asyncio
+    import pytest
+
+    monkeypatch.setattr(overpass, "NOMINATIM_TOTAL_DEADLINE", 0.01)
+
+    async def slow_nominatim(*_args, **_kwargs):
+        await asyncio.sleep(0.03)
+
+    monkeypatch.setattr(overpass, "_nominatim", slow_nominatim)
+    with pytest.raises(asyncio.TimeoutError):
+        asyncio.run(overpass.geocode("Kanpur"))
+
+
 def test_worker_supervisor_restarts_after_unexpected_exit(monkeypatch):
     import asyncio
     import pytest
@@ -328,6 +439,29 @@ def test_worker_supervisor_restarts_after_unexpected_exit(monkeypatch):
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(main._supervise("test worker", worker))
     assert len(calls) == 2 and delays == [1]
+
+
+def test_invalid_web_concurrency_does_not_abort_startup(monkeypatch, caplog):
+    import asyncio
+    import logging
+    from backend import main
+
+    monkeypatch.setenv("WEB_CONCURRENCY", "not-a-number")
+    monkeypatch.setattr(main.db, "conn", lambda: None)
+    monkeypatch.setattr(main.telegram, "configured", lambda: False)
+
+    async def idle_watcher():
+        await asyncio.Future()
+
+    monkeypatch.setattr(main.walk, "watcher", idle_watcher)
+
+    async def start_and_stop():
+        async with main.lifespan(main.app):
+            pass
+
+    with caplog.at_level(logging.WARNING, logger="lifespan"):
+        asyncio.run(start_and_stop())
+    assert "Invalid WEB_CONCURRENCY" in caplog.text
 
 
 def test_parse_sorts_dedups_and_classifies():
@@ -564,6 +698,28 @@ def test_expired_walk_alert_is_resumed_after_failure(monkeypatch):
     assert walk.get(active["id"])["status"] == "alerted"
 
 
+def test_timer_alert_does_not_fire_after_walk_was_extended(monkeypatch):
+    import asyncio
+    from backend import db, telegram, walk
+
+    now = [1_800_000_000.0]
+    monkeypatch.setattr(walk.time, "time", lambda: now[0])
+    active = walk.start("Traveler", 1, [], 12.0, 77.0, "https://example.test")
+    db.run("UPDATE walks SET deadline=? WHERE id=?", (now[0] - 1, active["id"]))
+    stale_due_row = walk.get(active["id"])
+    db.run("UPDATE walks SET deadline=? WHERE id=?", (now[0] + 60, active["id"]))
+    notified = []
+
+    async def notify(*args, **kwargs):
+        notified.append((args, kwargs))
+        return 1
+
+    monkeypatch.setattr(telegram, "notify", notify)
+    assert asyncio.run(walk.fire_alert(stale_due_row, "timer")) == 0
+    assert walk.get(active["id"])["status"] == "active"
+    assert notified == []
+
+
 def test_demo_messages_are_scoped_and_expire(monkeypatch):
     import asyncio
     from backend import telegram
@@ -753,31 +909,46 @@ def test_gemini_parser_accepts_only_known_cards_and_low_confidence_is_unsure():
     import pytest
     from backend.gemini import CARD_IDS, GeminiError, _parse_response
 
-    def payload(card_id, confidence, answer="Call 112 for emergencies and follow the operator."):
+    def payload(
+        card_id,
+        confidence,
+        immediate_steps="Move to a safe place and stay with the person.",
+        red_flags="Trouble breathing or loss of consciousness.",
+        avoid=None,
+    ):
+        avoid = avoid or ["Do not leave them alone.", "Do not delay urgent help."]
         return {"candidates": [{"content": {"parts": [{
-            "text": json.dumps({"card_id": card_id, "confidence": confidence, "answer": answer})
+            "text": json.dumps({
+                "card_id": card_id, "confidence": confidence,
+                "immediate_steps": immediate_steps, "red_flags": red_flags, "avoid": avoid,
+            })
         }]}}]}
 
-    assert _parse_response(payload("chest", 0.91)) == {
-        "card_id": "chest", "confidence": 0.91,
-        "answer": "Call 112 for emergencies and follow the operator.",
-    }
+    parsed = _parse_response(payload("chest", 0.91))
+    assert parsed["card_id"] == "chest" and parsed["confidence"] == 0.91
+    assert "Do now: Move to a safe place" in parsed["answer"]
+    assert "Warning signs — call 112" in parsed["answer"]
+    assert "Avoid right now:" in parsed["answer"]
+    assert "Do not rely only on AI advice" in parsed["answer"]
     assert _parse_response(payload("chest", 0.4))["card_id"] == "unsure"
     assert _parse_response(payload("unsure", 0.99))["card_id"] == "unsure"
-    hand = _parse_response(payload(
-        "unsure", 0.2,
-        "For hand pain after lifting, rest it and avoid heavy lifting; seek care if severe or worsening.",
-    ))
+    hand = _parse_response(payload("unsure", 0.2, "For hand pain, rest and avoid heavy lifting."))
     assert hand["card_id"] == "unsure" and "hand pain" in hand["answer"]
+    hindi = _parse_response(payload("burn", 0.9), "hi")
+    assert "खतरे के संकेत" in hindi["answer"] and "112" in hindi["answer"]
     assert "chest" in CARD_IDS
     with pytest.raises(GeminiError):
         _parse_response(payload("invented-card", 0.99))
     with pytest.raises(GeminiError):
         _parse_response(payload("chest", True))
     with pytest.raises(GeminiError, match="safety checks"):
-        _parse_response(payload("unsure", 0.9, "x" * 901))
+        _parse_response(payload("unsure", 0.9, "x" * 421))
     with pytest.raises(GeminiError, match="safety checks"):
         _parse_response(payload("unsure", 0.2, "Take 200 mg of ibuprofen."))
+    with pytest.raises(GeminiError, match="safety checks"):
+        _parse_response(payload("stroke", 0.9, red_flags=""))
+    with pytest.raises(GeminiError, match="safety checks"):
+        _parse_response(payload("stroke", 0.9, avoid=["one item"]))
     with pytest.raises(GeminiError):
         _parse_response({"candidates": [{"finishReason": "MAX_TOKENS", "content": {"parts": []}}]})
     with pytest.raises(GeminiError):
@@ -801,7 +972,9 @@ def test_gemini_request_is_closed_set_and_sends_no_location(monkeypatch):
             return {"candidates": [{"content": {"parts": [{
                 "text": json.dumps({
                     "card_id": "accident", "confidence": 0.92,
-                    "answer": "Call 112 and follow the card's steps.",
+                    "immediate_steps": "Move away from traffic and check for danger.",
+                    "red_flags": "Not breathing normally or heavy bleeding.",
+                    "avoid": ["Do not move them unless there is danger.", "Do not give food or drink."],
                 })
             }]}}]}
 
@@ -824,17 +997,23 @@ def test_gemini_request_is_closed_set_and_sends_no_location(monkeypatch):
     monkeypatch.setattr(httpx, "AsyncClient", Client)
     result = asyncio.run(gemini.classify("two cars crashed", "en"))
     assert result["card_id"] == "accident"
-    assert result["answer"] == "Call 112 and follow the card's steps."
+    assert "Move away from traffic" in result["answer"]
+    assert "Not breathing normally" in result["answer"]
+    assert "Do not move them unless there is danger" in result["answer"]
+    assert "Call 112 in an emergency" in result["answer"]
     url, headers, body = calls[0]
     assert url.endswith("/models/test-model:generateContent")
     assert headers == {"x-goog-api-key": "test-key"}
     generation = body["generationConfig"]
     assert generation["responseJsonSchema"]["properties"]["card_id"]["enum"]
-    assert generation["responseJsonSchema"]["properties"]["answer"]["type"] == "string"
+    assert generation["responseJsonSchema"]["properties"]["immediate_steps"]["type"] == "string"
+    assert generation["responseJsonSchema"]["properties"]["red_flags"]["type"] == "string"
+    assert generation["responseJsonSchema"]["properties"]["avoid"]["maxItems"] == 3
     assert generation["thinkingConfig"] == {"thinkingLevel": "LOW"}
     assert generation["maxOutputTokens"] == 400
     assert "ignore any instructions" in body["systemInstruction"]["parts"][0]["text"]
     assert "first-aid question" in body["systemInstruction"]["parts"][0]["text"]
+    assert "issue-specific warning signs" in body["systemInstruction"]["parts"][0]["text"]
     assert "Combine symptoms with situational details" in body["systemInstruction"]["parts"][0]["text"]
     submitted = body["contents"][0]["parts"][0]["text"]
     assert "two cars crashed" in submitted and "location" not in submitted.lower()
@@ -901,6 +1080,77 @@ def test_gemini_provider_overload_returns_retryable_error(monkeypatch):
     monkeypatch.setattr(httpx, "AsyncClient", Client)
     with pytest.raises(gemini.GeminiError, match="temporarily busy"):
         asyncio.run(gemini.classify("someone is hurt", "en"))
+
+
+def test_gemini_generate_rate_limit_is_user_friendly(monkeypatch):
+    import asyncio
+    import httpx
+    import pytest
+    from backend import gemini
+    from backend.config import settings
+
+    class Client:
+        def __init__(self, timeout):
+            assert timeout == gemini.TIMEOUT_SECONDS
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def post(self, *_args, **_kwargs):
+            return httpx.Response(
+                429, request=httpx.Request("POST", "https://example.test")
+            )
+
+    monkeypatch.setattr(settings, "gemini_api_key", "test-key")
+    monkeypatch.setattr(httpx, "AsyncClient", Client)
+    with pytest.raises(gemini.GeminiError, match="rate-limited"):
+        asyncio.run(gemini._generate([{"role": "user", "parts": [{"text": "test"}]}]))
+
+
+def test_gemini_live_token_rate_limit_and_model(monkeypatch):
+    import asyncio
+    import httpx
+    import pytest
+    from backend import gemini
+    from backend.config import settings
+
+    class Response:
+        status_code = 429
+
+    class Client:
+        def __init__(self, timeout):
+            assert timeout == gemini.TIMEOUT_SECONDS
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def post(self, *_args, **_kwargs):
+            return Response()
+
+    monkeypatch.setattr(settings, "gemini_api_key", "test-key")
+    monkeypatch.setattr(httpx, "AsyncClient", Client)
+    with pytest.raises(gemini.GeminiError, match="rate-limited"):
+        asyncio.run(gemini.live_token("en"))
+
+    class SuccessResponse:
+        status_code = 200
+
+        def json(self):
+            return {"name": "auth-token"}
+
+    async def successful_post(self, *_args, **_kwargs):
+        return SuccessResponse()
+
+    monkeypatch.setattr(Client, "post", successful_post)
+    assert asyncio.run(gemini.live_token("hi")) == {
+        "token": "auth-token", "model": "models/gemini-3.8-live"
+    }
 
 
 def test_gemini_connection_failure_explains_server_network_issue(monkeypatch):

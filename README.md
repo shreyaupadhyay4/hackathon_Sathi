@@ -2,13 +2,15 @@
 
 A bilingual Hindi and English emergency helper for the first minutes after an accident or medical emergency. It brings emergency calling, first-aid cards, nearby mapped services, and optional safety-contact tools together in a mobile-friendly app.
 
+**Live app:** https://hackathon-sathi.onrender.com
+
 > **In an emergency in India, call 112.** This app does not contact emergency dispatch or replace professional medical care.
 
 ## Features
 
 - **SOS and emergency calls:** Keep a direct 112 call action available and find nearby places listed in OpenStreetMap. An ambulance call option may also be available depending on the state.
 - **Bilingual first-aid cards:** Browse concise Hindi and English cards with steps and “Do NOT do this” guidance. Cards are general information and need qualified review before public use.
-- **Optional Gemini routing:** Describe an incident in Hindi, English, or Hinglish to find a matching existing card. Gemini does not write first-aid instructions, diagnose, or assess urgency.
+- **Optional Gemini guidance:** Describe an incident in Hindi, English, or Hinglish for calm immediate steps, issue-specific red flags, and concise safety guardrails. Gemini may link a reviewed card; it does not diagnose, prescribe, or replace a 112 call.
 - **Nearby services and maps:** View mapped hospitals, pharmacies, clinics, and police stations. Listings may be incomplete or out of date.
 - **Safety contacts and live location:** Use the optional Walk feature to check in or alert contacts. Real Telegram alerts require a configured bot and contacts who have started it.
 - **Offline basics:** The app shell, first-aid cards, and last saved nearby list can remain available offline. Fresh maps and alerts need connectivity.
@@ -76,4 +78,4 @@ First-aid cards are general information, not diagnosis or medical advice. They r
 
 ## Project details
 
-See [`aapatkaal-saathi/README.md`](aapatkaal-saathi/README.md) for full setup, feature behavior, privacy details, and the three-minute demo guide. See [`aapatkaal-saathi/PITCH.md`](aapatkaal-saathi/PITCH.md) for the judge brief and likely questions.
+See [`aapatkaal-saathi/README.md`](aapatkaal-saathi/README.md) for the project structure, deployment details, feature behavior, and privacy notes.

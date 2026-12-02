@@ -19,6 +19,11 @@ const TXT = {
     useLocation: 'Use my location', skipLocation: 'Not now',
     locationRequesting: 'Getting your location…',
     locationPermissionDenied: 'Could not get location. Search for a place instead; calling 112 still works.',
+    locationSecure: 'Live location needs HTTPS (or localhost). Search for a place instead; calling 112 still works.',
+    locationDenied: 'Location permission is blocked. Allow it in browser settings or search for a place; calling 112 still works.',
+    locationUnsupported: 'This browser does not support location. Search for a place instead; calling 112 still works.',
+    locationTimeout: 'Location took too long. Using a saved location if available; you can search for a place or call 112.',
+    locationUnavailable: 'Location is unavailable right now. Use a saved location or search for a place; calling 112 still works.',
     medicalNotice: 'General guidance, not medical advice. Call 112 in an emergency.',
     operatorOpen: '🗣️ What to tell 112', operatorTitle: 'What to tell the 112 operator',
     operatorIntro: 'Call 112 using the button below. Read this script aloud; edit the details if needed.',
@@ -52,10 +57,13 @@ const TXT = {
     handoverTitle: 'Emergency handover for hospital staff',
     handoverPrivacy: 'Optional blood group and allergies stay on this device. Review this summary with hospital staff.',
     bloodGroup: 'Blood group (optional)', allergies: 'Allergies (optional)', close: 'Close',
-    handoverIncident: 'Incident', handoverStarted: 'SOS started', handoverSymptoms: 'Symptoms / voice or text summary',
+    handoverIncident: 'Incident', handoverLocation: 'GPS coordinates', handoverStarted: 'SOS started', handoverSymptoms: 'Symptoms / voice or text summary',
     handoverMedicine: 'Medicine strip label (if read)', handoverNotRecorded: 'Not recorded',
     handoverQrShort: 'Some long fields are shortened in the QR code; use the full summary above.',
-    handoverCopy: 'Copy summary', handoverShare: 'Share summary', handoverCopied: 'Summary copied.',
+    handoverCopy: 'Copy summary', handoverShare: 'Share summary', handoverSms: 'SMS emergency handover',
+    handoverCopied: 'Summary copied.', handoverCopyFailed: 'Could not copy. Select the summary above and copy it manually.',
+    handoverEmergencyNote: 'For emergency response, call 112 directly. This SMS does not contact emergency services.',
+    handoverSmsReady: 'Review the message and send it from your SMS app. For emergency response, call 112 directly.',
     showResponder: 'Show to Responder / Bystander', responderTitle: 'Show to Responder', responderSpeak: '🔊 Speak Aloud',
     responderStop: 'Stop speaking', responderHint: 'Show this screen to a bystander or paramedic.',
     needHelpNow: 'I need help now', checkinTitle: 'Are you okay?', checkinBody: 'Tap "I\'m safe" within 30 seconds, or we will alert your contacts.',
@@ -97,6 +105,7 @@ const TXT = {
     medicinePrivacy: 'The photo is sent to Google Gemini to read the visible label.', hospitalNameLabel: 'Nearby hospital name', hospitalCheck: 'Verify hours', hospitalWorking: 'Checking current sources…', hospitalGrounded: 'Search-grounded result; hours may change. Call the hospital to confirm.', hospitalNoSources: 'Could not verify current opening information. Call the hospital to confirm.', hospitalPrivacy: 'A rounded, approximate location and hospital name are sent to Google Search grounding.',
     geminiShortInput: 'Add a few words about what happened, or choose a card below.',
     demoBanner: 'Demo mode: alerts are simulated here; no contacts are notified.',
+    liveAlertMode: 'Live mode: contact alerts use Telegram when a contact has joined. This app does not contact emergency dispatch; call 112 directly.',
     clearSample: 'Clear sample · use real location',
     offlineBanner: 'Offline: saved first-aid cards and nearby listings remain available. Fresh maps and contact alerts need internet; call 112 directly.',
     demoAlertSaved: 'Demo only: simulated alert saved in this app. No contact was notified.',
@@ -179,6 +188,8 @@ const TXT = {
     nearLocationMissing: 'Location unavailable. Allow location access or search for a place.',
     nearLocationSecure: 'This page is not secure (HTTP), so Edge blocks live location. Open the app over HTTPS, or use localhost on this same device.',
     nearLocationDenied: 'Location permission is blocked. Allow location in your browser settings, then retry.',
+    nearLocationUnsupported: 'This browser does not support live location. Search for a place instead.',
+    nearLocationTimeout: 'Location took too long. Using the saved point if available; tap to retry.',
     nearLocationFailed: 'Could not get GPS. Check device location settings and retry; showing saved location if available.',
     nearEssentials: 'Hospitals & pharmacies',
     nearMapCenter: 'Center map on my location', nearMapYou: 'Your location',
@@ -225,6 +236,11 @@ const TXT = {
     useLocation: 'मेरी लोकेशन लें', skipLocation: 'अभी नहीं',
     locationRequesting: 'आपकी लोकेशन ले रहे हैं…',
     locationPermissionDenied: 'लोकेशन नहीं मिली। जगह खोजें; 112 पर कॉल कर सकते हैं।',
+    locationSecure: 'लाइव लोकेशन के लिए HTTPS (या localhost) चाहिए। जगह खोजें; 112 पर कॉल कर सकते हैं।',
+    locationDenied: 'लोकेशन की अनुमति बंद है। ब्राउज़र सेटिंग में अनुमति दें या जगह खोजें; 112 पर कॉल कर सकते हैं।',
+    locationUnsupported: 'इस ब्राउज़र में लाइव लोकेशन उपलब्ध नहीं है। जगह खोजें; 112 पर कॉल कर सकते हैं।',
+    locationTimeout: 'लोकेशन मिलने में देर हुई। सेव लोकेशन हो तो वही इस्तेमाल करें; जगह खोजें या 112 पर कॉल करें।',
+    locationUnavailable: 'अभी लोकेशन उपलब्ध नहीं है। सेव लोकेशन या जगह खोजें; 112 पर कॉल कर सकते हैं।',
     medicalNotice: 'यह सामान्य जानकारी है, चिकित्सा सलाह नहीं। आपातकाल में 112 पर कॉल करें।',
     operatorOpen: '🗣️ 112 पर क्या बताएं', operatorTitle: '112 ऑपरेटर को क्या बताएं',
     operatorIntro: 'नीचे दिए बटन से 112 पर कॉल करें। यह बात पढ़कर बताएं; ज़रूरत हो तो जानकारी बदलें।',
@@ -258,10 +274,13 @@ const TXT = {
     handoverTitle: 'अस्पताल के लिए आपातकालीन जानकारी',
     handoverPrivacy: 'वैकल्पिक रक्त समूह और एलर्जी इसी डिवाइस पर रहते हैं। अस्पताल स्टाफ़ के साथ सारांश जाँच लें।',
     bloodGroup: 'रक्त समूह (वैकल्पिक)', allergies: 'एलर्जी (वैकल्पिक)', close: 'बंद करें',
-    handoverIncident: 'घटना', handoverStarted: 'SOS शुरू हुआ', handoverSymptoms: 'लक्षण / आवाज़ या लिखा सारांश',
+    handoverIncident: 'घटना', handoverLocation: 'GPS निर्देशांक', handoverStarted: 'SOS शुरू हुआ', handoverSymptoms: 'लक्षण / आवाज़ या लिखा सारांश',
     handoverMedicine: 'दवा की स्ट्रिप पर लिखा नाम (यदि पढ़ा हो)', handoverNotRecorded: 'दर्ज नहीं',
     handoverQrShort: 'QR कोड में कुछ लंबी जानकारी छोटी की गई है; पूरा सारांश ऊपर देखें।',
-    handoverCopy: 'सारांश कॉपी करें', handoverShare: 'सारांश साझा करें', handoverCopied: 'सारांश कॉपी हो गया।',
+    handoverCopy: 'सारांश कॉपी करें', handoverShare: 'सारांश साझा करें', handoverSms: 'SMS आपातकालीन जानकारी',
+    handoverCopied: 'सारांश कॉपी हो गया।', handoverCopyFailed: 'कॉपी नहीं हुआ। ऊपर का सारांश चुनकर खुद कॉपी करें।',
+    handoverEmergencyNote: 'आपातकालीन सहायता के लिए 112 पर सीधे कॉल करें। यह SMS आपातकालीन सेवा से संपर्क नहीं करता।',
+    handoverSmsReady: 'SMS ऐप में संदेश जाँचकर भेजें। आपातकालीन सहायता के लिए 112 पर सीधे कॉल करें।',
     showResponder: 'रेस्पॉन्डर / सहायता करने वाले को दिखाएँ', responderTitle: 'रेस्पॉन्डर को दिखाएँ', responderSpeak: '🔊 ज़ोर से पढ़ें',
     responderStop: 'पढ़ना रोकें', responderHint: 'यह स्क्रीन सहायता करने वाले या पैरामेडिक को दिखाएँ।',
     needHelpNow: 'मुझे अभी मदद चाहिए', checkinTitle: 'क्या आप ठीक हैं?', checkinBody: '30 सेकंड में "मैं सुरक्षित हूँ" दबाएँ, नहीं तो आपके संपर्कों को अलर्ट जाएगा।',
@@ -305,6 +324,7 @@ const TXT = {
     medicinePrivacy: 'फोटो पर लिखा टेक्स्ट पढ़ने के लिए Google Gemini को भेजी जाएगी।', hospitalNameLabel: 'पास के अस्पताल का नाम', hospitalCheck: 'समय सत्यापित करें', hospitalWorking: 'नई जानकारी खोज रहे हैं…', hospitalGrounded: 'Search से मिली जानकारी; समय बदल सकता है। पुष्टि के लिए अस्पताल को कॉल करें।', hospitalNoSources: 'अभी खुले होने की पुष्टि नहीं हुई। अस्पताल को कॉल करके पूछें।', hospitalPrivacy: 'लगभग की लोकेशन और अस्पताल का नाम Google Search को भेजे जाते हैं।',
     geminiShortInput: 'क्या हुआ, इसके बारे में कुछ शब्द लिखें या नीचे से कार्ड चुनें।',
     demoBanner: 'डेमो मोड: अलर्ट केवल इस ऐप में दिखते हैं; किसी संपर्क को संदेश नहीं जाता।',
+    liveAlertMode: 'लाइव मोड: जुड़े हुए संपर्कों को Telegram से अलर्ट भेजे जाते हैं। यह ऐप आपातकालीन सेवा को कॉल नहीं करता; 112 पर सीधे कॉल करें।',
     clearSample: 'नमूना साफ़ करें · वास्तविक लोकेशन का उपयोग करें',
     offlineBanner: 'इंटरनेट नहीं है: सेव किए प्राथमिक उपचार कार्ड और पास की सूची दिख सकती है। नए नक्शे और संपर्क अलर्ट के लिए इंटरनेट चाहिए; 112 पर सीधे कॉल करें।',
     demoAlertSaved: 'केवल डेमो: नकली अलर्ट इस ऐप में सहेजा गया; किसी संपर्क को सूचना नहीं गई।',
@@ -387,6 +407,8 @@ const TXT = {
     nearLocationMissing: 'लोकेशन उपलब्ध नहीं है। लोकेशन की अनुमति दें या जगह खोजें।',
     nearLocationSecure: 'यह पेज सुरक्षित HTTPS पर नहीं है, इसलिए Edge लाइव लोकेशन रोकता है। ऐप HTTPS लिंक से खोलें या इसी डिवाइस पर localhost इस्तेमाल करें।',
     nearLocationDenied: 'लोकेशन की अनुमति बंद है। ब्राउज़र सेटिंग में अनुमति दें और फिर कोशिश करें।',
+    nearLocationUnsupported: 'इस ब्राउज़र में लाइव लोकेशन उपलब्ध नहीं है। कोई जगह खोजें।',
+    nearLocationTimeout: 'लोकेशन मिलने में देर हुई। सेव जगह हो तो वही दिखेगी; फिर कोशिश करने के लिए दबाएं।',
     nearLocationFailed: 'GPS नहीं मिला। डिवाइस की लोकेशन सेटिंग देखें; सेव लोकेशन हो तो वही दिखेगी।',
     nearEssentials: 'अस्पताल और फार्मेसी',
     nearMapCenter: 'मेरी लोकेशन पर नक्शा केंद्रित करें', nearMapYou: 'आपकी लोकेशन',
@@ -429,7 +451,19 @@ const tx = (locale, k, v = {}) => (TXT[locale][k] ?? k).replace(/\{(\w+)\}/g, (_
 const t = (k, v = {}) => tx(lang, k, v);
 
 /* ------------------------------------------------------------ state */
-let pos = store.get('lastpos', null);     // {lat, lon, acc}
+function normalizePosition(value) {
+  if (!value || typeof value !== 'object' ||
+      !Number.isFinite(value.lat) || value.lat < -90 || value.lat > 90 ||
+      !Number.isFinite(value.lon) || value.lon < -180 || value.lon > 180) return null;
+  return {
+    lat: value.lat,
+    lon: value.lon,
+    acc: Number.isFinite(value.acc) && value.acc >= 0 ? Math.round(value.acc) : null,
+    manual: value.manual === true,
+    updatedAt: Number.isFinite(value.updatedAt) ? value.updatedAt : 0,
+  };
+}
+let pos = normalizePosition(store.get('lastpos', null)); // {lat, lon, acc}
 let locationPrompted = store.get('locationPrompted', false);
 let locationRequestStatus = '';
 let cards = [];
@@ -454,7 +488,7 @@ let editingWaContact = null;
 let share = store.get('share', null);     // {token,key,url}
 let walkSt = store.get('walk', null);     // {id,deadline,track,status,sent}
 let walkCheckin = {active:false, endsAt:0, interval:null, promptedFor:null};
-let shareTimer = null, walkTimers = [], watchId = null, demoMode = false;
+let shareTimer = null, walkTimers = [], watchId = null, demoMode = false, demoModeKnown = false;
 let demoSession = store.get('demoSession', '');
 let demoSessionExpires = store.get('demoSessionExpires', 0);
 let demoSessionChecked = !!demoSession;
@@ -482,6 +516,7 @@ async function ensureDemoSession() {
       if (!r.ok) throw new Error(r.statusText || 'Could not start a demo session.');
       const d = await r.json();
       demoMode = d.demo_mode;
+      demoModeKnown = true;
       renderDemoBanner();
       demoSession = d.token || '';
       demoSessionExpires = d.expires_at ? d.expires_at * 1000 : 0;
@@ -592,35 +627,38 @@ function applyLang() {
 function renderStatusBar() {
   const bar = $('#statusBar') || $('#demoBanner');
   if (!bar) return;
+  if (!demoModeKnown) {
+    bar.hidden = true;
+    bar.innerHTML = '';
+    return;
+  }
   const sampleActive = demoMode && sampleLocationActive;
   const showDemo = demoMode && !sampleActive;
-  bar.hidden = !(showDemo || sampleActive);
-  bar.className = sampleActive ? 'status-bar sample' : 'status-bar';
+  bar.hidden = false;
+  bar.className = sampleActive ? 'status-bar sample' : showDemo ? 'status-bar' : 'status-bar live';
   bar.innerHTML = '';
-  if (!bar.hidden) {
-    const msg = document.createElement('span');
-    msg.className = 'status-msg';
-    msg.textContent = sampleActive
-      ? `Sample: Panipat GPS (${pos.lat.toFixed(3)}, ${pos.lon.toFixed(3)})`
-      : t('demoBanner');
-    const actions = document.createElement('span');
-    actions.className = 'status-actions';
-    if (showDemo) {
-      const btn = document.createElement('button');
-      btn.id = 'loadSampleIncident'; btn.type = 'button';
-      btn.textContent = t('loadSampleIncident');
-      btn.onclick = loadSampleIncident;
-      actions.appendChild(btn);
-    }
-    if (sampleActive) {
-      const btn = document.createElement('button');
-      btn.id = 'clearSample'; btn.type = 'button';
-      btn.textContent = t('clearSample');
-      btn.onclick = clearSampleMode;
-      actions.appendChild(btn);
-    }
-    bar.append(msg, actions);
+  const msg = document.createElement('span');
+  msg.className = 'status-msg';
+  msg.textContent = sampleActive
+    ? `Sample: Panipat GPS (${pos.lat.toFixed(3)}, ${pos.lon.toFixed(3)})`
+    : showDemo ? t('demoBanner') : t('liveAlertMode');
+  const actions = document.createElement('span');
+  actions.className = 'status-actions';
+  if (showDemo) {
+    const btn = document.createElement('button');
+    btn.id = 'loadSampleIncident'; btn.type = 'button';
+    btn.textContent = t('loadSampleIncident');
+    btn.onclick = loadSampleIncident;
+    actions.appendChild(btn);
   }
+  if (sampleActive) {
+    const btn = document.createElement('button');
+    btn.id = 'clearSample'; btn.type = 'button';
+    btn.textContent = t('clearSample');
+    btn.onclick = clearSampleMode;
+    actions.appendChild(btn);
+  }
+  bar.append(msg, actions);
   const oldSample = $('#sampleModeBanner');
   if (oldSample && oldSample !== bar) { oldSample.hidden = true; oldSample.innerHTML = ''; }
 }
@@ -687,13 +725,17 @@ function renderNearbyLocationStatus(message) {
   if (!pos) {
     status.textContent = t(nearbyLocationError === 'insecure' ? 'nearLocationSecure'
       : nearbyLocationError === 'denied' ? 'nearLocationDenied'
+      : nearbyLocationError === 'unsupported' ? 'nearLocationUnsupported'
+      : nearbyLocationError === 'timeout' ? 'nearLocationTimeout'
       : nearbyLocationError ? 'nearLocationFailed' : 'nearLocationMissing');
     return;
   }
   const coordinates = {lat: pos.lat.toFixed(5), lon: pos.lon.toFixed(5)};
   status.textContent = nearbyLocationError
     ? `${t(nearbyLocationError === 'insecure' ? 'nearLocationSecure'
-      : nearbyLocationError === 'denied' ? 'nearLocationDenied' : 'nearLocationFailed')} ${t('nearLocationSaved', coordinates)}`
+      : nearbyLocationError === 'denied' ? 'nearLocationDenied'
+      : nearbyLocationError === 'unsupported' ? 'nearLocationUnsupported'
+      : nearbyLocationError === 'timeout' ? 'nearLocationTimeout' : 'nearLocationFailed')} ${t('nearLocationSaved', coordinates)}`
     : pos.manual ? t('nearLocationManual', coordinates)
     : !nearbyLocationRefreshFailed && pos.updatedAt && Date.now() - pos.updatedAt < 120000
       ? t('nearLocationGps', {...coordinates, m: pos.acc ?? '?'})
@@ -721,24 +763,36 @@ function locate() {
     if (!navigator.geolocation) return rej(new Error('no-geo'));
     navigator.geolocation.getCurrentPosition(p => {
       if (sampleLocationActive && !sampleActiveWhenRequested) return res(pos);
+      if (!Number.isFinite(p.coords.latitude) || p.coords.latitude < -90 || p.coords.latitude > 90 ||
+          !Number.isFinite(p.coords.longitude) || p.coords.longitude < -180 || p.coords.longitude > 180) {
+        return rej(new Error('invalid-position'));
+      }
       sampleLocationActive = false;
-      pos = {lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy), updatedAt: Date.now()};
-      store.set('lastpos', pos); $('#locLine').textContent = t('locOk', {m: pos.acc});
+      pos = normalizePosition({
+        lat: p.coords.latitude, lon: p.coords.longitude,
+        acc: p.coords.accuracy, updatedAt: Date.now(),
+      });
+      store.set('lastpos', pos); $('#locLine').textContent = t('locOk', {m: pos.acc ?? '?'});
       locationRequestStatus = '';
       locationPrompted = true; store.set('locationPrompted', true); renderLocationIntro();
       $('#manualLoc').hidden = true; nearbyLocationChecked = true; nearbyLocationRefreshFailed = false;
       renderNearbyLocationStatus(); renderNearbyMap(); startWatch(); loadHomeNearby();
       syncLocationState();
       res(pos);
-    }, err => rej(err), {enableHighAccuracy: true, timeout: 10000, maximumAge: 0});
+    }, err => rej(err), {enableHighAccuracy: true, timeout: 12000, maximumAge: 10000});
   });
 }
 function startWatch() {
   if (watchId !== null || !navigator.geolocation) return;
   watchId = navigator.geolocation.watchPosition(p => {
     if (sampleLocationActive) return;
+    const updated = normalizePosition({
+      lat: p.coords.latitude, lon: p.coords.longitude,
+      acc: p.coords.accuracy, updatedAt: Date.now(),
+    });
+    if (!updated) return;
     sampleLocationActive = false;
-    pos = {lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy), updatedAt: Date.now()};
+    pos = updated;
     store.set('lastpos', pos); nearbyLocationRefreshFailed = false;
     syncLocationState();
     if (!$('#tab-near').hidden) {
@@ -751,7 +805,7 @@ function startWatch() {
       }
     }
   }, error => {
-    nearbyLocationError = error.code === 1 ? 'denied' : 'unavailable';
+    nearbyLocationError = error.code === 1 ? 'denied' : error.code === 3 ? 'timeout' : 'unavailable';
     nearbyLocationRefreshFailed = true;
     renderNearbyLocationStatus();
   }, {enableHighAccuracy: true, maximumAge: 0});
@@ -761,7 +815,12 @@ async function ensureLocation() {
   try { return await locate(); }
   catch (error) {
     if (pos) { $('#locLine').textContent = t('locSaved'); return pos; }
-    locationRequestStatus = error?.code === 1 ? 'locationPermissionDenied' : 'locationPermissionDenied';
+    locationRequestStatus = error?.message === 'insecure-context' ? 'locationSecure'
+      : error?.message === 'no-geo' ? 'locationUnsupported'
+      : error?.code === 1 ? 'locationDenied'
+      : error?.code === 3 ? 'locationTimeout'
+      : error?.message === 'invalid-position' ? 'locationUnavailable'
+      : 'locationUnavailable';
     $('#locLine').textContent = t('locFail');
     $('#manualLoc').hidden = false;
     renderLocationIntro();
@@ -786,7 +845,9 @@ async function refreshNearbyLocation() {
     await loadNearby(true);
   } catch (error) {
     nearbyLocationError = error.message === 'insecure-context' ? 'insecure'
-      : error.code === 1 ? 'denied' : 'unavailable';
+      : error.message === 'no-geo' ? 'unsupported'
+      : error.code === 1 ? 'denied'
+      : error.code === 3 ? 'timeout' : 'unavailable';
     nearbyLocationChecked = true; nearbyLocationRefreshFailed = true;
     renderNearbyLocationStatus();
     if (pos) await loadNearby();
@@ -807,8 +868,11 @@ $('#useLocation').onclick = async () => {
   renderLocationIntro();
   try {
     await locate();
-  } catch {
-    locationRequestStatus = 'locationPermissionDenied';
+  } catch (error) {
+    locationRequestStatus = error?.message === 'insecure-context' ? 'locationSecure'
+      : error?.message === 'no-geo' ? 'locationUnsupported'
+      : error?.code === 1 ? 'locationDenied'
+      : error?.code === 3 ? 'locationTimeout' : 'locationUnavailable';
     renderLocationIntro();
     $('#manualLoc').hidden = false;
   } finally {
@@ -1630,13 +1694,16 @@ function renderHandover() {
   const started = sosStartedAt ? new Date(sosStartedAt).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN') : t('handoverNotRecorded');
   const blood = $('#handoverBlood').value.trim();
   const allergies = $('#handoverAllergies').value.trim();
+  const coordinates = pos ? `${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)}` : t('handoverNotRecorded');
   const values = {
     incident, started: sosStartedAt ? new Date(sosStartedAt).toISOString() : t('handoverNotRecorded'),
     symptoms: symptoms || t('handoverNotRecorded'), medicine: medicine || t('handoverNotRecorded'),
-    blood: blood || t('handoverNotRecorded'), allergies: allergies || t('handoverNotRecorded'),
+    location: coordinates, blood: blood || t('handoverNotRecorded'),
+    allergies: allergies || t('handoverNotRecorded'),
   };
   $('#handoverSummary').textContent = [
     `${t('handoverIncident')}: ${incident}`,
+    `${t('handoverLocation')}: ${coordinates}`,
     `${t('handoverStarted')}: ${started}`,
     `${t('handoverSymptoms')}: ${values.symptoms}`,
     `${t('handoverMedicine')}: ${values.medicine}`,
@@ -1645,6 +1712,7 @@ function renderHandover() {
   ].join('\n\n');
   const compact = [
     ['Incident', truncateUtf8(values.incident, 24)],
+    ['GPS', truncateUtf8(values.location, 35)],
     ['SOS', truncateUtf8(values.started, 24)],
     ['Symptoms', truncateUtf8(values.symptoms, 50)],
     ['Medicine', truncateUtf8(values.medicine, 40)],
@@ -1674,17 +1742,46 @@ $('#handoverClose').onclick = () => { $('#handoverCard').hidden = true; };
 function handoverShareText() {
   const summary = $('#handoverSummary').textContent.trim();
   const map = pos ? `https://maps.google.com/?q=${pos.lat},${pos.lon}` : '';
-  return [t('handoverTitle'), '', summary, map ? `\nMap: ${map}` : '', `\n${t('responderHint')}`].join('\n').trim();
+  return [t('handoverTitle'), '', summary, map ? `\nMap: ${map}` : '',
+    `\n${t('handoverEmergencyNote')}`, `\n${t('responderHint')}`].join('\n').trim();
+}
+async function copyHandoverText(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+  } catch {}
+  const field = document.createElement('textarea');
+  field.value = text;
+  field.setAttribute('readonly', '');
+  field.style.position = 'fixed';
+  field.style.opacity = '0';
+  document.body.appendChild(field);
+  field.select();
+  let copied = false;
+  try { copied = document.execCommand('copy'); }
+  finally { field.remove(); }
+  if (!copied) throw new Error('clipboard-unavailable');
 }
 $('#handoverCopy').onclick = async () => {
   const text = handoverShareText();
-  try { await navigator.clipboard.writeText(text); $('#handoverStatus').textContent = t('handoverCopied'); }
-  catch { $('#handoverStatus').textContent = text; }
+  try { await copyHandoverText(text); $('#handoverStatus').textContent = t('handoverCopied'); }
+  catch { $('#handoverStatus').textContent = t('handoverCopyFailed'); }
 };
 $('#handoverShare').onclick = async () => {
   const text = handoverShareText();
-  try { if (navigator.share) await navigator.share({title: t('handoverTitle'), text}); else await navigator.clipboard.writeText(text); $('#handoverStatus').textContent = t('handoverCopied'); }
-  catch (e) { if (e.name !== 'AbortError') $('#handoverStatus').textContent = e.message; }
+  try {
+    if (navigator.share) await navigator.share({title: t('handoverTitle'), text});
+    else await copyHandoverText(text);
+    $('#handoverStatus').textContent = t('handoverCopied');
+  } catch (e) {
+    if (e.name !== 'AbortError') $('#handoverStatus').textContent = t('handoverCopyFailed');
+  }
+};
+$('#handoverSms').onclick = event => {
+  event.currentTarget.href = `sms:?body=${encodeURIComponent(handoverShareText())}`;
+  $('#handoverStatus').textContent = t('handoverSmsReady');
 };
 $('#handoverResponder').onclick = () => { renderResponderMode(); $('#responderMode').hidden = false; };
 $('#responderClose').onclick = () => { $('#responderMode').hidden = true; stopSpeak(); $('#responderStop').hidden = true; };
@@ -2470,6 +2567,7 @@ $('#addContact').onclick = async () => {
   try {
     const r = await api('/api/contacts', {label});
     demoMode = r.demo_mode;
+    demoModeKnown = true;
     contacts.push({code: r.code, label, joined: r.demo_mode, link: r.link}); store.set('contacts', contacts);
     renderContacts(); if (r.link) openWA(t('inviteText') + r.link); pollContacts();
   } catch (e) { alert(e.message); }
@@ -2686,7 +2784,8 @@ $('#deleteData').onclick = async () => {
 /* ------------------------------------------------------------ demo mode box */
 async function pollDemo() {
   try {
-    const d = await api('/api/demo-log', undefined, 'GET'); demoMode = d.demo_mode;
+    const d = await api('/api/demo-log', undefined, 'GET');
+    demoMode = d.demo_mode; demoModeKnown = true;
     renderDemoBanner();
     $('#demoBox').hidden = !d.demo_mode;
     $('#demoLog').innerHTML = d.messages.slice().reverse().map(m => `<div class="msg">${esc(m.text)}</div>`).join('');

@@ -24,6 +24,11 @@ FAST_TIMEOUT = 3.0
 FAST_PATH_DEADLINE = 2.2
 FAST_NOMINATIM_DEADLINE = 0.55
 NOMINATIM_NEARBY_RADIUS = 20000
+NEARBY_QUERY_DEADLINE = 30
+NEARBY_OVERPASS_DEADLINE = 12
+NEARBY_NOMINATIM_DEADLINE = 20
+NOMINATIM_TOTAL_DEADLINE = 20
+NOMINATIM_TIMEOUT = 15
 HEALTH_TTL = 60
 
 _cache: dict[str, tuple[float, dict]] = {}
@@ -289,17 +294,32 @@ async def nearby(lat: float, lon: float, types: list[str]) -> dict:
 
     need = "hospital" if "hospital" in types else types[0]
     result, used = {t: [] for t in ALL_TYPES}, RADII[0]
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + NEARBY_QUERY_DEADLINE
+    overpass_deadline = min(deadline, loop.time() + NEARBY_OVERPASS_DEADLINE)
     try:
         for radius in RADII:
             used = radius
-            data = await _overpass(build_query(lat, lon, radius, types))
+            remaining = min(deadline, overpass_deadline) - loop.time()
+            if remaining <= 0:
+                raise asyncio.TimeoutError
+            data = await asyncio.wait_for(
+                _overpass(build_query(lat, lon, radius, types)),
+                timeout=remaining,
+            )
             result = parse_elements(data.get("elements", []), lat, lon)
             if len(result[need]) >= 3:
                 break
-    except RuntimeError:
+    except (RuntimeError, asyncio.TimeoutError):
         if hit:
             return {**hit[1], "cached": True, "stale": True}
-        return await nearby_nominatim(lat, lon, types)
+        fallback_timeout = min(NEARBY_NOMINATIM_DEADLINE, deadline - loop.time())
+        if fallback_timeout <= 0:
+            raise asyncio.TimeoutError
+        return await asyncio.wait_for(
+            nearby_nominatim(lat, lon, types),
+            timeout=fallback_timeout,
+        )
     payload = {
         "center": {"lat": lat, "lon": lon},
         "radius_m": used,
@@ -342,23 +362,49 @@ async def _nominatim(path: str, params: dict):
         hit = _geo_cache.get(key)
         if hit and time.time() - hit[0] < 86400:
             return hit[1]
-        wait = 1.1 - (time.monotonic() - _nominatim_last_request)
-        if wait > 0:
-            await asyncio.sleep(wait)
-        _nominatim_last_request = time.monotonic()
-        async with httpx.AsyncClient(timeout=15, headers={"User-Agent": settings.user_agent}) as c:
-            r = await c.get(f"{settings.nominatim_url}{path}", params={**params, "format": "jsonv2"})
-            r.raise_for_status()
-            data = r.json()
+        for attempt in range(2):
+            wait = 1.1 - (time.monotonic() - _nominatim_last_request)
+            if wait > 0:
+                await asyncio.sleep(wait)
+            _nominatim_last_request = time.monotonic()
+            try:
+                async with httpx.AsyncClient(
+                    timeout=NOMINATIM_TIMEOUT,
+                    headers={"User-Agent": settings.user_agent},
+                ) as c:
+                    r = await c.get(
+                        f"{settings.nominatim_url}{path}",
+                        params={**params, "format": "jsonv2"},
+                    )
+                if r.status_code in {408, 429, 500, 502, 503, 504} and attempt == 0:
+                    try:
+                        requested_wait = float(r.headers.get("Retry-After", "1.1"))
+                        retry_after = max(1.1, requested_wait) if math.isfinite(requested_wait) else 1.1
+                    except ValueError:
+                        retry_after = 1.1
+                    await asyncio.sleep(retry_after)
+                    continue
+                r.raise_for_status()
+                data = r.json()
+                break
+            except httpx.RequestError:
+                if attempt:
+                    raise
     _geo_cache[key] = (time.time(), data)
     return data
 
 
 async def geocode(q: str) -> list[dict]:
-    data = await _nominatim("/search", {"q": q, "countrycodes": "in", "limit": 5})
+    data = await asyncio.wait_for(
+        _nominatim("/search", {"q": q, "countrycodes": "in", "limit": 5}),
+        timeout=NOMINATIM_TOTAL_DEADLINE,
+    )
     return [{"name": d.get("display_name", ""), "lat": float(d["lat"]), "lon": float(d["lon"])} for d in data]
 
 
 async def reverse(lat: float, lon: float) -> str:
-    d = await _nominatim("/reverse", {"lat": f"{lat:.4f}", "lon": f"{lon:.4f}", "zoom": 16})
+    d = await asyncio.wait_for(
+        _nominatim("/reverse", {"lat": f"{lat:.4f}", "lon": f"{lon:.4f}", "zoom": 16}),
+        timeout=NOMINATIM_TOTAL_DEADLINE,
+    )
     return d.get("display_name", "") if isinstance(d, dict) else ""
