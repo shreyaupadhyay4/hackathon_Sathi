@@ -808,7 +808,7 @@ function startWatch() {
     nearbyLocationError = error.code === 1 ? 'denied' : error.code === 3 ? 'timeout' : 'unavailable';
     nearbyLocationRefreshFailed = true;
     renderNearbyLocationStatus();
-  }, {enableHighAccuracy: true, maximumAge: 0});
+  }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 0});
 }
 async function ensureLocation() {
   $('#locLine').textContent = t('locating');
@@ -2138,16 +2138,43 @@ $('#hospitalCheck').onclick = async () => {
 async function startShare() {
   if (share) return share;
   if (!pos) await ensureLocation(); if (!pos) throw new Error(t('needLoc'));
+  startWatch();
   share = await api('/api/track', {lat: pos.lat, lon: pos.lon, label: myName() || 'Live location'});
   store.set('share', share); runShare(); renderShare(); return share;
 }
 function runShare() {
   clearInterval(shareTimer);
   if (!share) return;
-  shareTimer = setInterval(() => {
-    if (!share || !pos) return;
-    api('/api/track/' + share.token, {key: share.key, lat: pos.lat, lon: pos.lon}).catch(e => { if (/Invalid/.test(e.message)) stopShare(); });
-  }, 10000);
+  const updateShare = () => {
+    if (!share) return;
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(position => {
+        if (!share) return;
+        const updated = normalizePosition({
+          lat: position.coords.latitude,
+          lon: position.coords.longitude,
+          acc: position.coords.accuracy,
+          updatedAt: Date.now(),
+        });
+        if (!updated) return;
+        pos = updated;
+        store.set('lastpos', pos);
+        syncLocationState();
+        api('/api/track/' + share.token, {key: share.key, lat: pos.lat, lon: pos.lon})
+          .catch(e => { if (/Invalid|expired/i.test(e.message)) stopShare(); });
+      }, () => {
+        if (!pos) return;
+        api('/api/track/' + share.token, {key: share.key, lat: pos.lat, lon: pos.lon})
+          .catch(e => { if (/Invalid|expired/i.test(e.message)) stopShare(); });
+      }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 1000});
+    } else if (pos) {
+      api('/api/track/' + share.token, {key: share.key, lat: pos.lat, lon: pos.lon})
+        .catch(e => { if (/Invalid|expired/i.test(e.message)) stopShare(); });
+    }
+  };
+  startWatch();
+  updateShare();
+  shareTimer = setInterval(updateShare, 5000);
 }
 async function stopShare() {
   if (!share) return;
@@ -2646,7 +2673,32 @@ function runWalk() {
   walkTimers.forEach(clearInterval); walkTimers = [];
   if (!walkSt || !['active', 'alerting'].includes(walkSt.status)) return;
   walkTimers.push(setInterval(renderWalk, 1000));
-  walkTimers.push(setInterval(() => { if (pos && walkSt?.status === 'active') api(`/api/walk/${walkSt.id}/ping`, {lat: pos.lat, lon: pos.lon, battery: batteryPercent()}).then(syncWalk).catch(() => {}); }, 20000));
+  const updateWalkLocation = () => {
+    if (!walkSt || walkSt.status !== 'active') return;
+    if (!navigator.geolocation) {
+      if (pos) api(`/api/walk/${walkSt.id}/ping`, {lat: pos.lat, lon: pos.lon, battery: batteryPercent()}).then(syncWalk).catch(() => {});
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(position => {
+      if (!walkSt || walkSt.status !== 'active') return;
+      const updated = normalizePosition({
+        lat: position.coords.latitude,
+        lon: position.coords.longitude,
+        acc: position.coords.accuracy,
+        updatedAt: Date.now(),
+      });
+      if (!updated) return;
+      pos = updated;
+      store.set('lastpos', pos);
+      syncLocationState();
+      api(`/api/walk/${walkSt.id}/ping`, {lat: pos.lat, lon: pos.lon, battery: batteryPercent()}).then(syncWalk).catch(() => {});
+    }, () => {
+      if (pos) api(`/api/walk/${walkSt.id}/ping`, {lat: pos.lat, lon: pos.lon, battery: batteryPercent()}).then(syncWalk).catch(() => {});
+    }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 1000});
+  };
+  startWatch();
+  updateWalkLocation();
+  walkTimers.push(setInterval(updateWalkLocation, 10000));
   walkTimers.push(setInterval(() => walkSt && api(`/api/walk/${walkSt.id}`, undefined, 'GET').then(syncWalk).catch(() => {}), 8000));
 }
 function syncWalk(w) {
