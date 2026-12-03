@@ -27,7 +27,6 @@ FRONTEND = ROOT / "frontend"
 async def lifespan(app: FastAPI):
     tasks = []
     # Warn if multiple workers might be running (in-memory rate limits / single poller)
-    import os
     worker_count = os.environ.get("WEB_CONCURRENCY", "1")
     try:
         parsed_worker_count = int(worker_count)
