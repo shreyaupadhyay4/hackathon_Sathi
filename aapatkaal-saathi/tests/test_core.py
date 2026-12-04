@@ -1151,6 +1151,9 @@ def test_gemini_live_token_rate_limit_and_model(monkeypatch):
     assert asyncio.run(gemini.live_token("hi")) == {
         "token": "auth-token", "model": "models/gemini-3.8-live"
     }
+    assert asyncio.run(gemini.live_token("hi", "transcribe")) == {
+        "token": "auth-token", "model": "models/gemini-3.5-transcribe-live"
+    }
 
 
 def test_gemini_connection_failure_explains_server_network_issue(monkeypatch):

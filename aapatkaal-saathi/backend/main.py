@@ -283,7 +283,7 @@ async def gemini_live_proxy(websocket: WebSocket):
             await websocket.close(code=4401, reason="Valid device session and language required")
             return
 
-        auth = await gemini.live_token(language)
+        auth = await gemini.live_token(language, mode)
         import websockets
         from urllib.parse import quote
         url = (

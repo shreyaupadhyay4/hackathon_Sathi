@@ -366,11 +366,13 @@ async def read_medicine(image: bytes, mime_type: str, language: str) -> str:
     return answer
 
 
-async def live_token(language: str) -> dict:
+async def live_token(language: str, mode: str = "conversation") -> dict:
     if not configured():
         raise GeminiError("Gemini is not configured. Use the reviewed first-aid cards or call 112 if urgent.")
     if language not in {"en", "hi"}:
         raise ValueError("Unsupported Gemini Live language.")
+    if mode not in {"conversation", "transcribe"}:
+        raise ValueError("Unsupported Gemini Live mode.")
     # Keep the token request to supported AuthToken fields. The Live config and
     # server-authored safety instruction are sent in the first WebSocket setup.
     body = {"uses": 1}
@@ -389,6 +391,7 @@ async def live_token(language: str) -> dict:
         raise GeminiError("Gemini Live is unavailable. Check the API configuration and try again.")
     try:
         data = response.json()
-        return {"token": data["name"], "model": "models/gemini-3.8-live"}
+        model = "models/gemini-3.5-transcribe-live" if mode == "transcribe" else "models/gemini-3.8-live"
+        return {"token": data["name"], "model": model}
     except (KeyError, ValueError, TypeError) as error:
         raise GeminiError("Gemini did not return a Live token.") from error
