@@ -102,7 +102,7 @@ const TXT = {
     geminiRun: 'Find a reviewed card', geminiWorking: 'Checking for a matching card…',
     liveStart: '🎙️ Start Gemini Live voice help', liveStop: 'Stop Gemini Live', liveStarting: 'Preparing Gemini Live…', liveMicPermission: 'Allow microphone access in your browser…', liveConnecting: 'Connecting audio to Gemini Live…', liveSetupTimeout: 'Gemini Live did not finish connecting. Check your connection and try again.', liveListening: 'Listening. Speak naturally; say “stop” or tap stop to end.', liveUnavailable: 'Live voice could not start. Check microphone permission and Gemini configuration.', liveHttpsRequired: 'Your browser requires HTTPS to use the microphone here. Open the secure app link.', liveNoMicrophone: 'No microphone was found. Connect or enable a microphone, then try again.', liveSocketClosed: 'Gemini Live closed the connection before it was ready. Check the app link and Gemini access, then retry.', liveSocketError: 'Your browser could not connect to Gemini Live. Check internet access or a firewall that may block WebSockets, then retry.', liveUnsupported: 'This browser does not support microphone capture. Try a current version of Chrome, Edge, or Safari.', livePlaybackError: 'Gemini replied, but this browser could not play the audio. Check the selected speaker and try again.', micDenied: 'Microphone access was denied. Allow microphone access in your browser settings, then try again.',
     medicinePhotoLabel: 'Photo of a medicine strip (up to 12 MB; resized on your device)', medicineRead: 'Read visible label aloud', medicineSpeak: '🔊 Read aloud', medicineWorking: 'Resizing photo and reading visible text…', medicineSafety: 'Only visible label text is read. No dosage or treatment advice.', medicinePhotoError: 'Could not process that photo. Try a JPEG, PNG, or WebP image.', medicineCompressError: 'Could not resize the photo below 5 MB. Try cropping closer to the medicine strip.',
-    medicinePrivacy: 'The photo is sent to Google Gemini to read the visible label.', hospitalNameLabel: 'Nearby hospital name', hospitalCheck: 'Verify hours', hospitalWorking: 'Checking current sources…', hospitalGrounded: 'Search-grounded result; hours may change. Call the hospital to confirm.', hospitalNoSources: 'Could not verify current opening information. Call the hospital to confirm.', hospitalPrivacy: 'A rounded, approximate location and hospital name are sent to Google Search grounding.',
+    medicinePrivacy: 'The photo is sent to Google Gemini to read the visible label.', hospitalNameLabel: 'Nearby hospital name', hospitalCheck: 'Verify hours', hospitalWorking: 'Checking current sources…', hospitalGrounded: 'Search-grounded result; hours may change. Call the hospital to confirm.', hospitalNoSources: 'Could not verify current opening information. Call the hospital to confirm.', hospitalRateLimited: 'Hours could not be verified right now. Check Google Maps or call the hospital to confirm.', hospitalMapSearch: 'Check this hospital on Google Maps', hospitalPrivacy: 'A rounded, approximate location and hospital name are sent to Google Search grounding.',
     geminiShortInput: 'Add a few words about what happened, or choose a card below.',
     demoBanner: 'Demo mode: alerts are simulated here; no contacts are notified.',
     liveAlertMode: 'Live mode: contact alerts use Telegram when a contact has joined. This app does not contact emergency dispatch; call 112 directly.',
@@ -321,7 +321,7 @@ const TXT = {
     geminiRun: 'जाँचा हुआ कार्ड खोजें', geminiWorking: 'मिलता-जुलता कार्ड देख रहे हैं…',
     liveStart: '🎙️ Gemini Live से बात करें', liveStop: 'Gemini Live बंद करें', liveStarting: 'Gemini Live तैयार कर रहे हैं…', liveMicPermission: 'ब्राउज़र में माइक्रोफ़ोन की अनुमति दें…', liveConnecting: 'Gemini Live से आवाज़ जोड़ रहे हैं…', liveSetupTimeout: 'Gemini Live जुड़ नहीं पाया। इंटरनेट जाँचें और फिर कोशिश करें।', liveListening: 'सुन रहे हैं। बोलें; रोकने के लिए “stop” कहें या बटन दबाएँ।', liveUnavailable: 'Live आवाज़ शुरू नहीं हुई। माइक्रोफ़ोन अनुमति और Gemini सेटिंग जाँचें।', liveHttpsRequired: 'इस पते पर माइक्रोफ़ोन के लिए HTTPS ज़रूरी है। सुरक्षित ऐप लिंक खोलें।', liveNoMicrophone: 'माइक्रोफ़ोन नहीं मिला। माइक्रोफ़ोन जोड़ें या चालू करें और फिर कोशिश करें।', liveSocketClosed: 'Gemini Live जुड़ने से पहले कनेक्शन बंद हो गया। ऐप लिंक और Gemini सेटिंग जाँचें।', liveSocketError: 'ब्राउज़र Gemini Live से नहीं जुड़ पाया। इंटरनेट या WebSocket रोकने वाले फ़ायरवॉल को जाँचें।', liveUnsupported: 'इस ब्राउज़र में माइक्रोफ़ोन नहीं चल रहा। Chrome, Edge या Safari का नया संस्करण आज़माएँ।', livePlaybackError: 'Gemini ने जवाब दिया, लेकिन ब्राउज़र आवाज़ नहीं चला पाया। स्पीकर जाँचें और फिर कोशिश करें।', micDenied: 'माइक्रोफ़ोन की अनुमति नहीं मिली। ब्राउज़र सेटिंग में अनुमति दें और फिर कोशिश करें।',
     medicinePhotoLabel: 'दवा की स्ट्रिप की फोटो (12 MB तक; फ़ोन पर छोटी होगी)', medicineRead: 'दिख रहा नाम पढ़ें', medicineSpeak: '🔊 ज़ोर से पढ़ें', medicineWorking: 'फोटो छोटी करके टेक्स्ट पढ़ रहे हैं…', medicineSafety: 'केवल दिख रहा टेक्स्ट पढ़ा जाएगा। खुराक या इलाज की सलाह नहीं मिलेगी।', medicinePhotoError: 'फोटो नहीं खुली। JPEG, PNG या WebP फोटो आज़माएँ।', medicineCompressError: 'फोटो 5 MB से छोटी नहीं हो पाई। दवा की स्ट्रिप के पास से फोटो लें।',
-    medicinePrivacy: 'फोटो पर लिखा टेक्स्ट पढ़ने के लिए Google Gemini को भेजी जाएगी।', hospitalNameLabel: 'पास के अस्पताल का नाम', hospitalCheck: 'समय सत्यापित करें', hospitalWorking: 'नई जानकारी खोज रहे हैं…', hospitalGrounded: 'Search से मिली जानकारी; समय बदल सकता है। पुष्टि के लिए अस्पताल को कॉल करें।', hospitalNoSources: 'अभी खुले होने की पुष्टि नहीं हुई। अस्पताल को कॉल करके पूछें।', hospitalPrivacy: 'लगभग की लोकेशन और अस्पताल का नाम Google Search को भेजे जाते हैं।',
+    medicinePrivacy: 'फोटो पर लिखा टेक्स्ट पढ़ने के लिए Google Gemini को भेजी जाएगी।', hospitalNameLabel: 'पास के अस्पताल का नाम', hospitalCheck: 'समय सत्यापित करें', hospitalWorking: 'नई जानकारी खोज रहे हैं…', hospitalGrounded: 'Search से मिली जानकारी; समय बदल सकता है। पुष्टि के लिए अस्पताल को कॉल करें।', hospitalNoSources: 'अभी खुले होने की पुष्टि नहीं हुई। अस्पताल को कॉल करके पूछें।', hospitalRateLimited: 'अभी समय सत्यापित नहीं हो पाया। Google Maps पर देखें या पुष्टि के लिए अस्पताल को कॉल करें।', hospitalMapSearch: 'इस अस्पताल को Google Maps पर देखें', hospitalPrivacy: 'लगभग की लोकेशन और अस्पताल का नाम Google Search को भेजे जाते हैं।',
     geminiShortInput: 'क्या हुआ, इसके बारे में कुछ शब्द लिखें या नीचे से कार्ड चुनें।',
     demoBanner: 'डेमो मोड: अलर्ट केवल इस ऐप में दिखते हैं; किसी संपर्क को संदेश नहीं जाता।',
     liveAlertMode: 'लाइव मोड: जुड़े हुए संपर्कों को Telegram से अलर्ट भेजे जाते हैं। यह ऐप आपातकालीन सेवा को कॉल नहीं करता; 112 पर सीधे कॉल करें।',
@@ -2130,7 +2130,29 @@ $('#hospitalCheck').onclick = async () => {
     status.replaceChildren();
     const message = document.createElement('span'); message.textContent = `${result.answer} ${result.grounded ? t('hospitalGrounded') : t('hospitalNoSources')}`; status.append(message);
     for (const source of result.sources || []) { const link = document.createElement('a'); link.href = source.url; link.target = '_blank'; link.rel = 'noopener'; link.textContent = source.title; status.append(document.createElement('br'), link); }
-  } catch (e) { status.textContent = e.message; }
+  } catch (e) {
+    status.replaceChildren();
+    const message = document.createElement('span');
+    message.textContent = /temporarily busy|rate-limited/i.test(e.message)
+      ? t('hospitalRateLimited') : e.message;
+    status.append(message);
+    if (!/temporarily busy|rate-limited/i.test(e.message)) {
+      const guidance = document.createElement('span');
+      guidance.textContent = ` ${t('hospitalNoSources')}`;
+      status.append(guidance);
+    }
+    const search = new URL('https://www.google.com/maps/search/');
+    search.searchParams.set('api', '1');
+    search.searchParams.set('query', `${name} near ${pos.lat.toFixed(3)},${pos.lon.toFixed(3)}, India`);
+    search.searchParams.set('hl', lang);
+    search.searchParams.set('gl', 'in');
+    const link = document.createElement('a');
+    link.href = search.toString();
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = t('hospitalMapSearch');
+    status.append(document.createElement('br'), link);
+  }
   finally { $('#hospitalCheck').disabled = false; }
 };
 
