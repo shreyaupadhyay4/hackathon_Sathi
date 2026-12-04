@@ -169,7 +169,7 @@ const TXT = {
     searchPlace: 'Search for your place', search: 'Search', placePH: 'e.g. Kalyanpur, Kanpur',
     whatHappened: 'What happened?', stepsH: 'Do this now', dontsH: 'Do NOT do this',
     read: '🔊 Read aloud', stop: 'Stop', noVoice: 'No Hindi voice found on this phone. Add Hindi text-to-speech in phone settings.',
-    shareLive: '📍 Share live location on WhatsApp', sharing: 'Sharing live location. Link:', stopShare: 'Stop sharing',
+    shareLive: '📍 Share live location on WhatsApp', sharing: 'Sharing live location. Link:', shareLocationStale: 'Live GPS updates are unavailable. The link still shows the last reported location; check location permission and keep this page open.', stopShare: 'Stop sharing',
     tabHelp: 'Help', tabNear: 'Nearby', tabWalk: 'Walk',
     hospital: 'Hospitals', clinic: 'Clinics', pharmacy: 'Pharmacies', police: 'Police',
     call: '📞 Call', dir: '🧭 Directions', emerg: 'Emergency dept', unnamed: 'Unnamed place',
@@ -215,7 +215,7 @@ const TXT = {
     duressExplain: 'Sends the safety alert without an alarm sound from this app. The screen will show the alert state; device visibility and recipient notifications depend on their settings.',
     duressDelivered: 'Discreet alert delivered to {n} contact(s). The alert is visible on this screen.',
     duressDemo: 'Demo only: simulated discreet alert saved here; no contact was notified.',
-    walkOn: 'Walk in progress. Your contacts are alerted when this reaches 0:00.', walkAlerting: 'The alert is still being delivered…', walkAlerted: 'Alert delivered to {n} contact(s). Call 112 if you need help.', walkNoRecipients: 'No contacts received the alert. Call 112 if you need help.', walkDemoAlert: 'Demo only: simulated alert saved in this app; no contact was notified.',
+    walkOn: 'Walk in progress. Your contacts are alerted when this reaches 0:00.', walkLocationStale: 'GPS updates are paused; the live link shows the last reported location.', walkAlerting: 'The alert is still being delivered…', walkAlerted: 'Alert delivered to {n} contact(s). Call 112 if you need help.', walkNoRecipients: 'No contacts received the alert. Call 112 if you need help.', walkDemoAlert: 'Demo only: simulated alert saved in this app; no contact was notified.',
     walkSafe: 'Checked in. Stay safe!', noJoined: 'No contact has joined yet, so nobody would get the alert. Start anyway?',
     demoTitle: 'Demo mode: messages that would go to contacts on Telegram', needLoc: 'Location is needed first.',
     footer: 'General guidance, not medical advice. This app does not call an ambulance. In an emergency, always call 112.',
@@ -388,7 +388,7 @@ const TXT = {
     searchPlace: 'अपनी जगह खोजें', search: 'खोजें', placePH: 'जैसे कल्याणपुर, कानपुर',
     whatHappened: 'क्या हुआ?', stepsH: 'अभी यह करें', dontsH: 'यह न करें',
     read: '🔊 सुनें', stop: 'रोकें', noVoice: 'इस फ़ोन में हिंदी आवाज़ नहीं मिली। फ़ोन की सेटिंग में हिंदी आवाज़ जोड़ें।',
-    shareLive: '📍 WhatsApp पर लाइव लोकेशन भेजें', sharing: 'लाइव लोकेशन शेयर हो रही है। लिंक:', stopShare: 'शेयरिंग बंद करें',
+    shareLive: '📍 WhatsApp पर लाइव लोकेशन भेजें', sharing: 'लाइव लोकेशन शेयर हो रही है। लिंक:', shareLocationStale: 'लाइव GPS अपडेट उपलब्ध नहीं हैं। लिंक पर आख़िरी लोकेशन दिखेगी; लोकेशन अनुमति जाँचें और यह पेज खुला रखें।', stopShare: 'शेयरिंग बंद करें',
     tabHelp: 'मदद', tabNear: 'पास में', tabWalk: 'साथ चलें',
     hospital: 'अस्पताल', clinic: 'क्लिनिक', pharmacy: 'दवा की दुकानें', police: 'पुलिस',
     call: '📞 कॉल', dir: '🧭 रास्ता', emerg: 'आपातकालीन विभाग', unnamed: 'बिना नाम की जगह',
@@ -434,7 +434,7 @@ const TXT = {
     duressExplain: 'ऐप से बिना अलार्म की आवाज़ किए सुरक्षा संदेश भेजा जाएगा। स्क्रीन पर अलर्ट दिखेगा; फ़ोन पर दिखना और संपर्कों को सूचना मिलना उनकी सेटिंग पर निर्भर है।',
     duressDelivered: '{n} संपर्कों तक चुपचाप सुरक्षा अलर्ट पहुँचा। यह अलर्ट इस स्क्रीन पर दिखेगा।',
     duressDemo: 'केवल डेमो: चुपचाप भेजा जाने वाला नकली अलर्ट यहाँ सेव हुआ; किसी संपर्क को सूचना नहीं गई।',
-    walkOn: 'टाइमर चालू है। समय खत्म होने पर संपर्कों को अलर्ट जाएगा।', walkAlerting: 'अलर्ट भेजने की कोशिश जारी है…', walkAlerted: '{n} संपर्कों को अलर्ट पहुँचाया गया। मदद चाहिए तो 112 पर कॉल करें।', walkNoRecipients: 'किसी संपर्क को अलर्ट नहीं पहुँचा। मदद चाहिए तो 112 पर कॉल करें।', walkDemoAlert: 'केवल डेमो: नकली अलर्ट इस ऐप में सहेजा गया; किसी संपर्क को सूचना नहीं गई।',
+    walkOn: 'टाइमर चालू है। समय खत्म होने पर संपर्कों को अलर्ट जाएगा।', walkLocationStale: 'GPS अपडेट रुक गए हैं; लाइव लिंक पर आख़िरी भेजी लोकेशन दिखेगी।', walkAlerting: 'अलर्ट भेजने की कोशिश जारी है…', walkAlerted: '{n} संपर्कों को अलर्ट पहुँचाया गया। मदद चाहिए तो 112 पर कॉल करें।', walkNoRecipients: 'किसी संपर्क को अलर्ट नहीं पहुँचा। मदद चाहिए तो 112 पर कॉल करें।', walkDemoAlert: 'केवल डेमो: नकली अलर्ट इस ऐप में सहेजा गया; किसी संपर्क को सूचना नहीं गई।',
     walkSafe: 'चेक-इन हो गया। सुरक्षित रहें!', noJoined: 'अभी कोई संपर्क जुड़ा नहीं है, इसलिए अलर्ट किसी को नहीं जाएगा। फिर भी शुरू करें?',
     demoTitle: 'डेमो मोड: संपर्कों को भेजे जाने वाले संदेश', needLoc: 'पहले लोकेशन दें।',
     footer: 'यह सामान्य जानकारी है, चिकित्सा सलाह नहीं। यह ऐप एम्बुलेंस नहीं भेजता। आपातकाल में 112 पर कॉल करें।',
@@ -489,6 +489,8 @@ let share = store.get('share', null);     // {token,key,url}
 let walkSt = store.get('walk', null);     // {id,deadline,track,status,sent}
 let walkCheckin = {active:false, endsAt:0, interval:null, promptedFor:null};
 let shareTimer = null, walkTimers = [], watchId = null, demoMode = false, demoModeKnown = false;
+let shareLocationUpdatePending = false, shareLocationStale = false;
+let walkLocationUpdatePending = false, walkLocationStale = false;
 let demoSession = store.get('demoSession', '');
 let demoSessionExpires = store.get('demoSessionExpires', 0);
 let demoSessionChecked = !!demoSession;
@@ -810,11 +812,11 @@ function startWatch() {
     renderNearbyLocationStatus();
   }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 0});
 }
-async function ensureLocation() {
+async function ensureLocation(requireFresh = false) {
   $('#locLine').textContent = t('locating');
   try { return await locate(); }
   catch (error) {
-    if (pos) { $('#locLine').textContent = t('locSaved'); return pos; }
+    if (pos && !requireFresh) { $('#locLine').textContent = t('locSaved'); return pos; }
     locationRequestStatus = error?.message === 'insecure-context' ? 'locationSecure'
       : error?.message === 'no-geo' ? 'locationUnsupported'
       : error?.code === 1 ? 'locationDenied'
@@ -2154,58 +2156,78 @@ $('#hospitalCheck').onclick = async () => {
 /* ------------------------------------------------------------ live location share */
 async function startShare() {
   if (share) return share;
-  if (!pos) await ensureLocation(); if (!pos) throw new Error(t('needLoc'));
+  const current = sampleLocationActive && pos ? pos : await ensureLocation(true);
+  if (!current) throw new Error(t('needLoc'));
   startWatch();
-  share = await api('/api/track', {lat: pos.lat, lon: pos.lon, label: myName() || 'Live location'});
+  share = {...await api('/api/track', {lat: current.lat, lon: current.lon, label: myName() || 'Live location'}),
+    sample: sampleLocationActive};
+  shareLocationStale = false;
   store.set('share', share); runShare(); renderShare(); return share;
 }
 function runShare() {
   clearInterval(shareTimer);
   if (!share) return;
   const updateShare = () => {
-    if (!share) return;
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(position => {
-        if (!share) return;
+    if (!share || share.sample || shareLocationUpdatePending) return;
+    const currentShare = share;
+    if (!navigator.geolocation) {
+      shareLocationStale = true;
+      renderShare();
+      return;
+    }
+    shareLocationUpdatePending = true;
+    navigator.geolocation.getCurrentPosition(async position => {
+      try {
+        if (share?.token !== currentShare.token) return;
         const updated = normalizePosition({
           lat: position.coords.latitude,
           lon: position.coords.longitude,
           acc: position.coords.accuracy,
           updatedAt: Date.now(),
         });
-        if (!updated) return;
+        if (!updated) throw new Error('Invalid GPS position.');
         pos = updated;
         store.set('lastpos', pos);
         syncLocationState();
-        api('/api/track/' + share.token, {key: share.key, lat: pos.lat, lon: pos.lon})
-          .catch(e => { if (/Invalid|expired/i.test(e.message)) stopShare(); });
-      }, () => {
-        if (!pos) return;
-        api('/api/track/' + share.token, {key: share.key, lat: pos.lat, lon: pos.lon})
-          .catch(e => { if (/Invalid|expired/i.test(e.message)) stopShare(); });
-      }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 1000});
-    } else if (pos) {
-      api('/api/track/' + share.token, {key: share.key, lat: pos.lat, lon: pos.lon})
-        .catch(e => { if (/Invalid|expired/i.test(e.message)) stopShare(); });
-    }
+        await api('/api/track/' + currentShare.token, {key: currentShare.key, lat: pos.lat, lon: pos.lon});
+        if (share?.token === currentShare.token) shareLocationStale = false;
+      } catch (e) {
+        if (share?.token === currentShare.token) {
+          if (/Invalid|expired/i.test(e.message)) stopShare(currentShare.token);
+          shareLocationStale = true;
+        }
+      } finally {
+        shareLocationUpdatePending = false;
+        if (share?.token === currentShare.token) renderShare();
+      }
+    }, () => {
+      shareLocationUpdatePending = false;
+      if (share?.token === currentShare.token) {
+        shareLocationStale = true;
+        renderShare();
+      }
+    }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 1000});
   };
   startWatch();
   updateShare();
   shareTimer = setInterval(updateShare, 5000);
 }
-async function stopShare() {
-  if (!share) return;
+async function stopShare(expectedToken = share?.token) {
   const current = share;
+  if (!current || current.token !== expectedToken) return;
   try {
     await api(`/api/track/${current.token}`, {key: current.key}, 'DELETE');
   } catch (e) {
     if (!/not found|expired/i.test(e.message)) { alert(e.message); return; }
   }
-  clearInterval(shareTimer); share = null; store.set('share', null); renderShare();
+  if (share?.token !== current.token) return;
+  clearInterval(shareTimer); share = null; shareLocationStale = false;
+  store.set('share', null); renderShare();
 }
 function renderShare() {
   $('#shareStatus').hidden = $('#shareStop').hidden = !share;
-  if (share) $('#shareStatus').textContent = `${t('sharing')} ${share.url}`;
+  if (share) $('#shareStatus').textContent =
+    `${t('sharing')} ${share.url}${shareLocationStale ? ` ${t('shareLocationStale')}` : ''}`;
 }
 function openWA(text) {
   const u = 'https://wa.me/?text=' + encodeURIComponent(text);
@@ -2675,12 +2697,14 @@ function clearWalkCheckin() {
 async function startWalk(fromSample = false) {
   if (fromSample && !demoMode) return;
   unlockWalkReminderAudio();
-  if (!pos) await ensureLocation(); if (!pos) return alert(t('needLoc'));
+  const current = fromSample ? pos : await ensureLocation(true);
+  if (!current) return alert(t('needLoc'));
   if (!joinedCodes().length && !fromSample && !confirm(t('noJoined'))) return;
   try {
     clearWalkCheckin();
-    const w = await api('/api/walk', {minutes: walkMin, codes: joinedCodes(), lat: pos.lat, lon: pos.lon, name: myName(), battery: batteryPercent()});
-    walkSt = {id: w.id, track: w.track, deadline: w.deadline * 1000, status: 'active', sent: 0, reminderDone: false};
+    const w = await api('/api/walk', {minutes: walkMin, codes: joinedCodes(), lat: current.lat, lon: current.lon, name: myName(), battery: batteryPercent()});
+    walkSt = {id: w.id, track: w.track, deadline: w.deadline * 1000, status: 'active', sent: 0, reminderDone: false, sample: fromSample};
+    walkLocationStale = false;
     store.set('walk', walkSt); runWalk(); renderWalk();
     try { await navigator.wakeLock?.request('screen'); } catch {}
   } catch (e) { alert(e.message); }
@@ -2691,26 +2715,44 @@ function runWalk() {
   if (!walkSt || !['active', 'alerting'].includes(walkSt.status)) return;
   walkTimers.push(setInterval(renderWalk, 1000));
   const updateWalkLocation = () => {
-    if (!walkSt || walkSt.status !== 'active') return;
+    if (!walkSt || walkSt.status !== 'active' || walkSt.sample || walkLocationUpdatePending) return;
     if (!navigator.geolocation) {
-      if (pos) api(`/api/walk/${walkSt.id}/ping`, {lat: pos.lat, lon: pos.lon, battery: batteryPercent()}).then(syncWalk).catch(() => {});
+      walkLocationStale = true;
+      renderWalk();
       return;
     }
-    navigator.geolocation.getCurrentPosition(position => {
-      if (!walkSt || walkSt.status !== 'active') return;
-      const updated = normalizePosition({
-        lat: position.coords.latitude,
-        lon: position.coords.longitude,
-        acc: position.coords.accuracy,
-        updatedAt: Date.now(),
-      });
-      if (!updated) return;
-      pos = updated;
-      store.set('lastpos', pos);
-      syncLocationState();
-      api(`/api/walk/${walkSt.id}/ping`, {lat: pos.lat, lon: pos.lon, battery: batteryPercent()}).then(syncWalk).catch(() => {});
+    const currentWalk = walkSt;
+    walkLocationUpdatePending = true;
+    navigator.geolocation.getCurrentPosition(async position => {
+      try {
+        if (walkSt?.id !== currentWalk.id || walkSt.status !== 'active') return;
+        const updated = normalizePosition({
+          lat: position.coords.latitude,
+          lon: position.coords.longitude,
+          acc: position.coords.accuracy,
+          updatedAt: Date.now(),
+        });
+        if (!updated) throw new Error('Invalid GPS position.');
+        pos = updated;
+        store.set('lastpos', pos);
+        syncLocationState();
+        const state = await api(`/api/walk/${currentWalk.id}/ping`, {
+          lat: pos.lat, lon: pos.lon, battery: batteryPercent(),
+        });
+        syncWalk(state);
+        if (walkSt?.id === currentWalk.id) walkLocationStale = false;
+      } catch {
+        if (walkSt?.id === currentWalk.id && walkSt.status === 'active') walkLocationStale = true;
+      } finally {
+        walkLocationUpdatePending = false;
+        if (walkSt?.id === currentWalk.id) renderWalk();
+      }
     }, () => {
-      if (pos) api(`/api/walk/${walkSt.id}/ping`, {lat: pos.lat, lon: pos.lon, battery: batteryPercent()}).then(syncWalk).catch(() => {});
+      walkLocationUpdatePending = false;
+      if (walkSt?.id === currentWalk.id && walkSt.status === 'active') {
+        walkLocationStale = true;
+        renderWalk();
+      }
     }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 1000});
   };
   startWatch();
@@ -2719,7 +2761,7 @@ function runWalk() {
   walkTimers.push(setInterval(() => walkSt && api(`/api/walk/${walkSt.id}`, undefined, 'GET').then(syncWalk).catch(() => {}), 8000));
 }
 function syncWalk(w) {
-  if (!walkSt) return;
+  if (!walkSt || w.id !== walkSt.id) return;
   const deadline = w.deadline * 1000;
   if (walkSt.deadline !== deadline) walkSt.reminderDone = false;
   walkSt.status = w.status; walkSt.sent = w.sent; walkSt.deadline = deadline;
@@ -2756,12 +2798,13 @@ function renderWalk() {
   const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0');
   $('#countdown').textContent = walkSt.status === 'active' ? `${mm}:${ss}` : walkSt.status === 'safe' ? '✅' : '🚨';
   $('#walkRun').classList.toggle('alerted', walkSt.status === 'alerted');
-  $('#walkMsg').textContent = walkSt.status === 'active' ? t('walkOn')
+  const message = walkSt.status === 'active' ? t('walkOn')
     : walkSt.status === 'safe' ? t('walkSafe')
       : walkSt.status === 'alerting' ? t('walkAlerting')
         : walkSt.sent === 0 ? t('walkNoRecipients')
           : walkSt.alertReason === 'duress' ? demoMode ? t('duressDemo') : t('duressDelivered', {n: walkSt.sent})
             : demoMode ? t('walkDemoAlert') : t('walkAlerted', {n: walkSt.sent});
+  $('#walkMsg').textContent = `${message}${walkLocationStale && walkSt.status === 'active' ? ` ${t('walkLocationStale')}` : ''}`;
   $('#btnSafe').textContent = walkSt.status === 'active' ? t('imSafe')
     : walkSt.status === 'alerting' ? t('walkAlerting') : t('dismissWalk');
   $('#btnSafe').setAttribute('aria-label', $('#btnSafe').textContent);
