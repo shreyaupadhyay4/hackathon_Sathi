@@ -14,6 +14,8 @@ from . import db, telegram
 log = logging.getLogger("walk")
 IST = timezone(timedelta(hours=5, minutes=30))
 _watcher_state = {"status": "starting", "last_check": None, "last_error": None}
+_alert_guard = asyncio.Lock()
+_alerts_in_progress: set[str] = set()
 
 
 def ist(ts: float) -> str:
@@ -56,56 +58,77 @@ def start(
 
 
 async def fire_alert(w: dict, reason: str) -> int:
-    if w["status"] == "active":
+    walk_id = w["id"]
+    async with _alert_guard:
+        if walk_id in _alerts_in_progress:
+            return 0
+        _alerts_in_progress.add(walk_id)
+    try:
+        return await _deliver_alert(w, reason)
+    finally:
+        async with _alert_guard:
+            _alerts_in_progress.discard(walk_id)
+
+
+async def _deliver_alert(w: dict, reason: str) -> int:
+    current = get(w["id"])
+    if not current:
+        return 0
+    if current["status"] == "active":
         if reason == "timer":
             changed = db.run(
                 "UPDATE walks SET status='alerting',alert_reason=? "
                 "WHERE id=? AND status='active' AND deadline<=?",
-                (reason, w["id"], time.time()),
+                (reason, current["id"], time.time()),
             )
         else:
             changed = db.run(
                 "UPDATE walks SET status='alerting',alert_reason=? WHERE id=? AND status='active'",
-                (reason, w["id"]),
+                (reason, current["id"]),
             )
         if changed != 1:
             return 0
-    elif w["status"] != "alerting":
+        current = get(current["id"])
+        if not current:
+            return 0
+    elif current["status"] != "alerting":
         return 0
 
-    reason = w.get("alert_reason") or reason
-    t = db.get_track(w["track"]) or {}
-    lat, lon = t.get("lat"), t.get("lon")
-    who = w["name"] or "Your contact"
+    reason = current.get("alert_reason") or reason
+    track = db.get_track(current["track"]) or {}
+    lat, lon = track.get("lat"), track.get("lon")
+    who = current["name"] or "Your contact"
     why = {
         "panic": "pressed the PANIC button",
         "duress": "sent a discreet safety alert",
         "timer": "did not check in on time",
     }.get(reason, "needs a safety check")
     battery = (
-        f"\nLast reported battery: {t['battery']}% (may be out of date)."
-        if t.get("battery") is not None else ""
+        f"\nLast reported battery: {track['battery']}% (may be out of date)."
+        if track.get("battery") is not None else ""
     )
-    text = (f"🚨 SAFETY ALERT\n{who} {why}.\n"
-            f"Last known location: {maps_link(lat, lon)}\n"
-            f"Live location page: {w['base']}/t/{w['track']}{battery}\n\n"
-            "Please call them now. If you cannot reach them, call 112.")
-    codes = json.loads(w["codes"])
+    text = (
+        f"🚨 SAFETY ALERT\n{who} {why}.\n"
+        f"Last known location: {maps_link(lat, lon)}\n"
+        f"Live location page: {current['base']}/t/{current['track']}{battery}\n\n"
+        "Please call them now. If you cannot reach them, call 112."
+    )
+    codes = json.loads(current["codes"])
     has_targets = any(
         contact and contact["chat_id"] is not None
         for contact in (db.get_contact(code) for code in codes)
     )
-    demo_session = w.get("demo_session")
+    demo_session = current.get("demo_session")
     sent = await telegram.notify(codes, text, lat, lon, demo_session=demo_session)
     can_retry = telegram.configured() or telegram.get_demo_messages(demo_session or "") is not None
     if sent == 0 and has_targets and can_retry:
-        log.warning("ALERT walk=%s delivery pending; watcher will retry", w["id"])
+        log.warning("ALERT walk=%s delivery pending; watcher will retry", current["id"])
         return 0
     db.run(
         "UPDATE walks SET status='alerted',sent=? WHERE id=? AND status='alerting'",
-        (sent, w["id"]),
+        (sent, current["id"]),
     )
-    log.warning("ALERT walk=%s reason=%s sent=%s", w["id"], reason, sent)
+    log.warning("ALERT walk=%s reason=%s sent=%s", current["id"], reason, sent)
     return sent
 
 

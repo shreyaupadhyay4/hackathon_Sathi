@@ -5,10 +5,13 @@ import secrets
 import sqlite3
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from .config import settings
 
 _lock = threading.Lock()
+_connection_lock = threading.Lock()
 _conn: sqlite3.Connection | None = None
 CONTACT_INVITE_TTL = 7 * 24 * 60 * 60
 FACILITY_CHECK_TTL = 24 * 60 * 60
@@ -30,8 +33,12 @@ CREATE TABLE IF NOT EXISTS facility_checks(
 """
 
 
+def _column_names(connection: sqlite3.Connection, table: str) -> set[str]:
+    return {row["name"] for row in connection.execute(f"PRAGMA table_info({table})")}
+
+
 def _migrate(c: sqlite3.Connection) -> None:
-    contact_columns = {row["name"] for row in c.execute("PRAGMA table_info(contacts)")}
+    contact_columns = _column_names(c, "contacts")
     if "invite_expires" not in contact_columns:
         c.execute("ALTER TABLE contacts ADD COLUMN invite_expires REAL")
         c.execute(
@@ -42,13 +49,13 @@ def _migrate(c: sqlite3.Connection) -> None:
     if "owner" not in contact_columns:
         c.execute("ALTER TABLE contacts ADD COLUMN owner TEXT")
 
-    track_columns = {row["name"] for row in c.execute("PRAGMA table_info(tracks)")}
+    track_columns = _column_names(c, "tracks")
     if "owner" not in track_columns:
         c.execute("ALTER TABLE tracks ADD COLUMN owner TEXT")
     if "battery" not in track_columns:
         c.execute("ALTER TABLE tracks ADD COLUMN battery INTEGER")
 
-    walk_columns = {row["name"] for row in c.execute("PRAGMA table_info(walks)")}
+    walk_columns = _column_names(c, "walks")
     if "demo_session" not in walk_columns:
         c.execute("ALTER TABLE walks ADD COLUMN demo_session TEXT")
     if "alert_reason" not in walk_columns:
@@ -62,24 +69,56 @@ def _migrate(c: sqlite3.Connection) -> None:
 
 def conn() -> sqlite3.Connection:
     global _conn
-    if _conn is None:
-        _conn = sqlite3.connect(settings.db_path, check_same_thread=False)
-        _conn.row_factory = sqlite3.Row
-        _conn.execute("PRAGMA journal_mode=WAL")
-        _conn.execute("PRAGMA busy_timeout=5000")
-        _conn.execute("PRAGMA foreign_keys=ON")
-        _conn.executescript(SCHEMA)
-        _migrate(_conn)
-        _conn.commit()
-    return _conn
+    with _connection_lock:
+        if _conn is None:
+            connection = sqlite3.connect(settings.db_path, check_same_thread=False)
+            try:
+                connection.row_factory = sqlite3.Row
+                connection.execute("PRAGMA journal_mode=WAL")
+                connection.execute("PRAGMA busy_timeout=5000")
+                connection.execute("PRAGMA foreign_keys=ON")
+                connection.executescript(SCHEMA)
+                _migrate(connection)
+                connection.commit()
+            except Exception:
+                connection.close()
+                raise
+            _conn = connection
+        return _conn
+
+
+def close() -> None:
+    """Close the process-wide connection after background workers have stopped."""
+    global _conn
+    with _lock:
+        with _connection_lock:
+            if _conn is not None:
+                connection = _conn
+                _conn = None
+                connection.close()
+
+
+def ping() -> bool:
+    with _lock:
+        conn().execute("SELECT 1").fetchone()
+    return True
+
+
+@contextmanager
+def _transaction() -> Iterator[sqlite3.Connection]:
+    with _lock:
+        connection = conn()
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
 
 
 def run(sql: str, args: tuple = ()) -> int:
-    with _lock:
-        c = conn()
-        changed = c.execute(sql, args).rowcount
-        c.commit()
-        return changed
+    with _transaction() as connection:
+        return connection.execute(sql, args).rowcount
 
 
 def rows(sql: str, args: tuple = ()) -> list[dict]:
@@ -117,18 +156,15 @@ def get_facility_checks(osm_ids: list[str]) -> list[dict]:
         return []
     now = time.time()
     placeholders = ",".join("?" for _ in ids)
-    with _lock:
-        c = conn()
-        c.execute("DELETE FROM facility_checks WHERE checked_at<=?", (now - FACILITY_CHECK_TTL,))
-        result = [
-            dict(row) for row in c.execute(
-                "SELECT osm_id,status,checked_at FROM facility_checks "  # nosec B608
+    with _transaction() as connection:
+        connection.execute("DELETE FROM facility_checks WHERE checked_at<=?", (now - FACILITY_CHECK_TTL,))
+        return [
+            dict(row) for row in connection.execute(
+                "SELECT osm_id,status,checked_at FROM facility_checks "
                 f"WHERE osm_id IN ({placeholders}) AND checked_at>?",
                 (*ids, now - FACILITY_CHECK_TTL),
             ).fetchall()
         ]
-        c.commit()
-        return result
 
 
 # ---- contacts ----
@@ -150,20 +186,18 @@ def get_contact(code: str) -> dict | None:
 
 
 def delete_contact(code: str, owner: str) -> bool:
-    with _lock:
-        c = conn()
-        walks = c.execute("SELECT id,codes FROM walks WHERE owner=?", (owner,)).fetchall()
+    with _transaction() as connection:
+        walks = connection.execute("SELECT id,codes FROM walks WHERE owner=?", (owner,)).fetchall()
         for item in walks:
             codes = json.loads(item["codes"] or "[]")
             if code in codes:
-                c.execute(
+                connection.execute(
                     "UPDATE walks SET codes=? WHERE id=?",
                     (json.dumps([saved for saved in codes if saved != code]), item["id"]),
                 )
-        deleted = c.execute(
+        deleted = connection.execute(
             "DELETE FROM contacts WHERE code=? AND owner=?", (code, owner)
         ).rowcount
-        c.commit()
         return deleted == 1
 
 
@@ -221,38 +255,33 @@ def claim_legacy_data(
     walks: list[str],
 ) -> None:
     """Attach pre-owner records only when the caller can prove possession of their tokens."""
-    with _lock:
-        c = conn()
+    with _transaction() as connection:
         for code in contacts:
-            c.execute("UPDATE contacts SET owner=? WHERE code=? AND owner IS NULL", (owner, code))
+            connection.execute("UPDATE contacts SET owner=? WHERE code=? AND owner IS NULL", (owner, code))
         for item in tracks:
-            c.execute(
+            connection.execute(
                 "UPDATE tracks SET owner=? WHERE token=? AND key=? AND owner IS NULL",
                 (owner, item["token"], item["key"]),
             )
         for walk_id in walks:
-            row = c.execute(
+            row = connection.execute(
                 "SELECT track FROM walks WHERE id=? AND owner IS NULL", (walk_id,)
             ).fetchone()
             if row:
-                c.execute("UPDATE walks SET owner=? WHERE id=? AND owner IS NULL", (owner, walk_id))
-                c.execute(
+                connection.execute("UPDATE walks SET owner=? WHERE id=? AND owner IS NULL", (owner, walk_id))
+                connection.execute(
                     "UPDATE tracks SET owner=? WHERE token=? AND owner IS NULL",
                     (owner, row["track"]),
                 )
-        c.commit()
 
 
 def delete_owner_data(owner: str) -> dict[str, int]:
-    with _lock:
-        c = conn()
-        deleted = {
-            "walks": c.execute("DELETE FROM walks WHERE owner=?", (owner,)).rowcount,
-            "tracks": c.execute("DELETE FROM tracks WHERE owner=?", (owner,)).rowcount,
-            "contacts": c.execute("DELETE FROM contacts WHERE owner=?", (owner,)).rowcount,
+    with _transaction() as connection:
+        return {
+            "walks": connection.execute("DELETE FROM walks WHERE owner=?", (owner,)).rowcount,
+            "tracks": connection.execute("DELETE FROM tracks WHERE owner=?", (owner,)).rowcount,
+            "contacts": connection.execute("DELETE FROM contacts WHERE owner=?", (owner,)).rowcount,
         }
-        c.commit()
-    return deleted
 
 
 def purge() -> None:

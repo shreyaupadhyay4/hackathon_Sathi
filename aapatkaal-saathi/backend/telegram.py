@@ -17,6 +17,9 @@ log = logging.getLogger("telegram")
 DEMO_SESSION_TTL = 24 * 60 * 60
 MAX_DEMO_SESSIONS = 10000
 MAX_MESSAGE_CHARS = 1000
+SEND_RETRIES = 1
+SEND_RETRY_DELAY = 0.25
+MAX_RETRY_AFTER = 2.0
 _demo_lock = threading.Lock()
 _demo_sessions: dict[str, float] = {}
 _demo_messages: dict[str, list[dict]] = {}
@@ -77,6 +80,37 @@ def _api(method: str) -> str:
     return f"https://api.telegram.org/bot{settings.telegram_token}/{method}"
 
 
+async def _send_message(client, chat_id: int, text: str):
+    import httpx
+
+    for attempt in range(SEND_RETRIES + 1):
+        try:
+            response = await client.post(_api("sendMessage"), json={"chat_id": chat_id, "text": text})
+        except (httpx.ConnectError, httpx.ConnectTimeout):
+            if attempt == SEND_RETRIES:
+                raise
+            await asyncio.sleep(SEND_RETRY_DELAY)
+            continue
+
+        if response.status_code == 429 and attempt < SEND_RETRIES:
+            try:
+                payload = response.json()
+                parameters = payload.get("parameters", {}) if isinstance(payload, dict) else {}
+                retry_after = float(parameters.get("retry_after", SEND_RETRY_DELAY))
+            except (AttributeError, TypeError, ValueError):
+                retry_after = SEND_RETRY_DELAY
+            await asyncio.sleep(min(MAX_RETRY_AFTER, max(SEND_RETRY_DELAY, retry_after)))
+            continue
+        if response.status_code >= 400:
+            return None
+        try:
+            payload = response.json()
+        except (ValueError, TypeError):
+            return None
+        return payload if isinstance(payload, dict) and payload.get("ok") is True else None
+    return None
+
+
 async def send(
     chat_id: int,
     text: str,
@@ -98,9 +132,7 @@ async def send(
 
     try:
         async with httpx.AsyncClient(timeout=15) as c:
-            r = await c.post(_api("sendMessage"), json={"chat_id": chat_id, "text": text})
-            r.raise_for_status()
-            if not r.json().get("ok"):
+            if await _send_message(c, chat_id, text) is None:
                 return False
             if lat is not None and lon is not None:
                 try:
@@ -108,14 +140,14 @@ async def send(
                         _api("sendLocation"),
                         json={"chat_id": chat_id, "latitude": lat, "longitude": lon},
                     )
-                    location.raise_for_status()
-                    if not location.json().get("ok"):
+                    result = location.json()
+                    if location.status_code >= 400 or not isinstance(result, dict) or not result.get("ok"):
                         log.warning("Telegram accepted alert text but not its location pin")
-                except Exception as e:
+                except (httpx.RequestError, ValueError, TypeError) as e:
                     # The alert text already arrived; reporting failure would resend it.
                     log.warning("Telegram location pin failed (%s)", type(e).__name__)
             return True
-    except Exception as e:
+    except (httpx.RequestError, ValueError, TypeError) as e:
         log.warning("telegram send failed (%s)", type(e).__name__)
         return False
 

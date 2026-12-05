@@ -1,5 +1,6 @@
 """Aapatkaal Saathi: FastAPI app. Run: uvicorn backend.main:app --reload"""
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -7,13 +8,21 @@ import secrets
 import time
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
-from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import (
+    Depends,
+    FastAPI,
+    HTTPException,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+)
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from . import db, gemini, overpass, telegram, walk
 from .config import ROOT, settings
@@ -25,7 +34,6 @@ FRONTEND = ROOT / "frontend"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    tasks = []
     # Warn if multiple workers might be running (in-memory rate limits / single poller)
     worker_count = os.environ.get("WEB_CONCURRENCY", "1")
     try:
@@ -41,12 +49,8 @@ async def lifespan(app: FastAPI):
             "assume 1 worker. Set WEB_CONCURRENCY=1 for correct behavior.",
             worker_count,
         )
-    # Auto-initialize schema (WAL mode, busy_timeout set in db.conn())
-    try:
-        db.conn()
-        logging.getLogger("lifespan").info("SQLite initialized (WAL mode, busy_timeout=5000ms)")
-    except Exception as e:
-        logging.getLogger("lifespan").error("SQLite initialization failed: %s", type(e).__name__)
+    db.conn()
+    logging.getLogger("lifespan").info("SQLite initialized (WAL mode, busy_timeout=5000ms)")
     tasks = [asyncio.create_task(_supervise("walk watcher", walk.watcher))]
     if telegram.configured():
         tasks.append(asyncio.create_task(_supervise("Telegram poller", telegram.poll_loop)))
@@ -56,6 +60,7 @@ async def lifespan(app: FastAPI):
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        db.close()
 
 
 async def _supervise(name: str, worker):
@@ -76,6 +81,10 @@ async def _supervise(name: str, worker):
 
 app = FastAPI(title="Aapatkaal Saathi", lifespan=lifespan)
 _live_ws_hits: dict[str, list[float]] = {}
+DEVICE_TOKEN_LENGTH = 43
+DEVICE_TOKEN_CHARACTERS = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+)
 
 _cors_origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
 if _cors_origins:
@@ -86,6 +95,22 @@ if _cors_origins:
 async def _unhandled(request: Request, exc: Exception):
     logging.getLogger("app").exception("Unhandled error (%s)", type(exc).__name__)
     return JSONResponse(status_code=500, content={"detail": "Internal server error."})
+
+
+@app.exception_handler(RequestValidationError)
+async def _invalid_request(request: Request, exc: RequestValidationError):
+    errors = [
+        {
+            "field": ".".join(str(part) for part in error.get("loc", ())),
+            "message": error.get("msg", "Invalid value."),
+            "type": error.get("type", "validation_error"),
+        }
+        for error in exc.errors()
+    ]
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "Invalid request.", "errors": errors},
+    )
 
 
 @app.middleware("http")
@@ -129,9 +154,15 @@ def _require_demo_session(request: Request) -> str | None:
 
 def _require_device(request: Request) -> str:
     token = request.headers.get("x-device-token", "")
-    if len(token) != 43 or any(c not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" for c in token):
+    if not _valid_device_token(token):
         raise HTTPException(401, "A valid device session is required.")
     return db.owner_digest(token)
+
+
+def _valid_device_token(token: str) -> bool:
+    return len(token) == DEVICE_TOKEN_LENGTH and all(
+        character in DEVICE_TOKEN_CHARACTERS for character in token
+    )
 
 
 def _require_owned_contacts(codes: list[str], owner: str) -> None:
@@ -143,8 +174,8 @@ def _single_line(value: str, limit: int) -> str:
     return " ".join(value.split())[:limit]
 
 
-Lat = Field(ge=-90, le=90)
-Lon = Field(ge=-180, le=180)
+Lat = Field(ge=-90, le=90, allow_inf_nan=False)
+Lon = Field(ge=-180, le=180, allow_inf_nan=False)
 BoundedToken = Annotated[
     str, Field(min_length=8, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
 ]
@@ -174,20 +205,13 @@ async def readyz():
     """Readiness check for load balancers and orchestrators."""
     db_ok = False
     try:
-        from . import db as _db
-        _db.conn().execute("SELECT 1")
-        db_ok = True
+        db_ok = db.ping()
     except Exception:
         db_ok = False
-    overpass_state = "unknown"
-    try:
-        overpass_state = "cached" if overpass._health_cache is not None else "uncached"
-    except Exception:
-        overpass_state = "error"
     return {
         "ready": db_ok,
         "db": db_ok,
-        "overpass": overpass_state,
+        "overpass": overpass.health_cache_status(),
         "telegram": telegram.health_status().get("status", "unknown"),
         "walk_watcher": walk.health_status().get("status", "unknown"),
     }
@@ -275,17 +299,16 @@ async def gemini_live_proxy(websocket: WebSocket):
         language = claims.get("language") if isinstance(claims, dict) else None
         mode = claims.get("mode", "conversation") if isinstance(claims, dict) else None
         if (
-            not isinstance(device, str) or len(device) != 43
-            or any(c not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" for c in device)
-            or language not in {"en", "hi"}
-            or mode not in {"conversation", "transcribe"}
+            not isinstance(device, str) or not _valid_device_token(device)
+            or not isinstance(language, str) or language not in {"en", "hi"}
+            or not isinstance(mode, str) or mode not in {"conversation", "transcribe"}
         ):
             await websocket.close(code=4401, reason="Valid device session and language required")
             return
 
         auth = await gemini.live_token(language, mode)
         import websockets
-        from urllib.parse import quote
+
         url = (
             "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta."
             "GenerativeService.BidiGenerateContentConstrained?access_token="
@@ -351,12 +374,25 @@ async def gemini_live_proxy(websocket: WebSocket):
             logging.getLogger("gemini-live").debug("Unable to send live audio error to websocket client")
     finally:
         if upstream is not None:
-            await upstream.close()
+            try:
+                await asyncio.wait_for(upstream.close(), timeout=5)
+            except Exception as error:
+                logging.getLogger("gemini-live").warning(
+                    "Upstream close failed (%s)", type(error).__name__
+                )
 
 
 class GeminiHospitalRequest(ReverseLocation):
     name: str = Field(min_length=2, max_length=120)
     language: Literal["en", "hi"]
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        normalized = " ".join(value.split())
+        if len(normalized) < 2:
+            raise ValueError("Enter a hospital name.")
+        return normalized
 
 
 class GeminiMedicineRequest(BaseModel):
@@ -388,14 +424,15 @@ async def gemini_hospital_hours(body: GeminiHospitalRequest, request: Request):
 @app.post("/api/gemini/medicine", dependencies=[Depends(limiter(5, 60)), Depends(token_limiter(3, 60, header="x-device-token"))])
 async def gemini_medicine(body: GeminiMedicineRequest, request: Request):
     _require_device(request)
-    import base64
     try:
         image = base64.b64decode(body.image_base64, validate=True)
         if len(image) > gemini.MAX_IMAGE_BYTES:
             raise ValueError("Photo must be 5 MB or smaller.")
         return {"answer": await gemini.read_medicine(image, body.mime_type, body.language)}
-    except (ValueError, gemini.GeminiError) as error:
-        raise HTTPException(422 if isinstance(error, ValueError) else 503, str(error)) from error
+    except gemini.GeminiError:
+        return {"answer": gemini.medicine_fallback(body.language), "fallback": True}
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
 
 
 @app.post(
@@ -418,6 +455,14 @@ async def gemini_route(body: GeminiRouteRequest, request: Request):
 
 class NearbyRequest(ReverseLocation):
     types: str = Field("hospital,clinic,pharmacy,police", max_length=120)
+
+    @field_validator("types")
+    @classmethod
+    def validate_types(cls, value: str) -> str:
+        selected = list(dict.fromkeys(item.strip() for item in value.split(",") if item.strip()))
+        if not selected or any(item not in overpass.ALL_TYPES for item in selected):
+            raise ValueError("Choose one or more supported nearby place types.")
+        return ",".join(selected)
 
 
 FacilityOsmId = Annotated[str, Field(min_length=2, max_length=32, pattern=r"^[nwr]\d+$")]
@@ -546,10 +591,16 @@ class SOS(BaseModel):
     name: str = Field("", max_length=40)
     track: str = Field("", max_length=128)
 
+    @model_validator(mode="after")
+    def validate_location_pair(self) -> "SOS":
+        if (self.lat is None) != (self.lon is None):
+            raise ValueError("Provide both coordinates or neither.")
+        return self
+
 
 @app.post(
     "/api/sos",
-    dependencies=[Depends(limiter(10, 60)), Depends(token_limiter(10, 60, header="x-device-token"))],
+    dependencies=[Depends(limiter(120, 60)), Depends(token_limiter(30, 60, header="x-device-token"))],
 )
 async def sos(body: SOS, request: Request):
     owner = _require_device(request)
@@ -783,9 +834,9 @@ async def walk_extend(wid: BoundedToken, body: Extend, request: Request):
 @app.post(
     "/api/walk/{wid}/panic",
     dependencies=[
-        Depends(limiter(30, 60)),
-        Depends(token_limiter(30, 60, param="wid")),
-        Depends(token_limiter(30, 60, header="x-device-token")),
+        Depends(limiter(120, 60)),
+        Depends(token_limiter(60, 60, param="wid")),
+        Depends(token_limiter(60, 60, header="x-device-token")),
     ],
 )
 async def walk_panic(wid: BoundedToken, request: Request):
@@ -798,9 +849,9 @@ async def walk_panic(wid: BoundedToken, request: Request):
 @app.post(
     "/api/walk/{wid}/duress",
     dependencies=[
-        Depends(limiter(30, 60)),
-        Depends(token_limiter(30, 60, param="wid")),
-        Depends(token_limiter(30, 60, header="x-device-token")),
+        Depends(limiter(120, 60)),
+        Depends(token_limiter(60, 60, param="wid")),
+        Depends(token_limiter(60, 60, header="x-device-token")),
     ],
 )
 async def walk_duress(wid: BoundedToken, request: Request):

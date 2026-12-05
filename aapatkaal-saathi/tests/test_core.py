@@ -112,6 +112,45 @@ def test_overpass_retries_next_mirror_after_access_error(monkeypatch):
     assert calls == ["blocked-mirror", "available-mirror"]
 
 
+def test_overpass_skips_malformed_mirror_response(monkeypatch):
+    import asyncio
+    import httpx
+    from backend.config import settings
+
+    calls = []
+
+    class Response:
+        def __init__(self, payload):
+            self.status_code = 200
+            self.payload = payload
+
+        def json(self):
+            return self.payload
+
+    class Client:
+        def __init__(self, **_kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def post(self, url, data):
+            calls.append(url)
+            return Response({"unexpected": []} if len(calls) == 1 else {"elements": []})
+
+    async def no_wait(_delay):
+        return None
+
+    monkeypatch.setattr(settings, "overpass_urls", ["bad-mirror", "good-mirror"])
+    monkeypatch.setattr(httpx, "AsyncClient", Client)
+    monkeypatch.setattr(overpass.asyncio, "sleep", no_wait)
+    assert asyncio.run(overpass._overpass("query")) == {"elements": []}
+    assert calls == ["bad-mirror", "good-mirror"]
+
+
 def test_nearby_fast_caches_hospitals_only(monkeypatch):
     import asyncio
 
@@ -506,6 +545,24 @@ def test_contact_invite_expires_and_cannot_be_reused(monkeypatch):
     assert not db.join_contact(expired_code, 789, "Late person")
 
 
+def test_database_uses_wal_and_reopens_cleanly(monkeypatch, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from backend import db
+    from backend.config import settings
+
+    db.close()
+    monkeypatch.setattr(settings, "db_path", str(tmp_path / "reopen.db"))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        connections = list(pool.map(lambda _index: db.conn(), range(24)))
+    assert len({id(connection) for connection in connections}) == 1
+    connection = connections[0]
+    assert connection.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+    assert connection.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+    db.close()
+    assert db.ping()
+    db.close()
+
+
 def test_schema_migration_adds_invite_and_demo_columns():
     import sqlite3
     from backend.db import _migrate
@@ -671,6 +728,27 @@ def test_token_rate_limiter_limits_token_without_forwarded_ip():
     assert error.value.status_code == 429
 
 
+def test_rate_limiter_returns_retry_after_header():
+    import asyncio
+    import pytest
+    from fastapi import HTTPException
+    from starlette.requests import Request
+    from backend.ratelimit import limiter
+
+    limit = limiter(1, 60)
+    request = Request({
+        "type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1", "method": "POST", "scheme": "http", "path": "/api/sos",
+        "raw_path": b"/api/sos", "query_string": b"", "headers": [],
+        "client": ("192.0.2.1", 12345), "server": ("test", 80),
+    })
+    asyncio.run(limit(request))
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(limit(request))
+    assert error.value.status_code == 429
+    assert error.value.headers["Retry-After"].isdigit()
+
+
 def test_expired_walk_alert_is_resumed_after_failure(monkeypatch):
     import asyncio
     import pytest
@@ -718,6 +796,30 @@ def test_timer_alert_does_not_fire_after_walk_was_extended(monkeypatch):
     assert asyncio.run(walk.fire_alert(stale_due_row, "timer")) == 0
     assert walk.get(active["id"])["status"] == "active"
     assert notified == []
+
+
+def test_walk_alert_delivery_is_serialized(monkeypatch):
+    import asyncio
+    from backend import telegram, walk
+
+    active = walk.start("Traveler", 10, [], 12.0, 77.0, "https://example.test")
+    calls = []
+
+    async def notify(*_args, **_kwargs):
+        calls.append(True)
+        await asyncio.sleep(0.01)
+        return 0
+
+    monkeypatch.setattr(telegram, "notify", notify)
+    async def fire_concurrently():
+        return await asyncio.gather(
+            walk.fire_alert(active, "panic"),
+            walk.fire_alert(active, "panic"),
+        )
+
+    asyncio.run(fire_concurrently())
+    assert len(calls) == 1
+    assert walk.get(active["id"])["status"] == "alerted"
 
 
 def test_demo_messages_are_scoped_and_expire(monkeypatch):
@@ -824,6 +926,46 @@ def test_telegram_message_success_is_not_retried_when_location_pin_fails(monkeyp
     sent = asyncio.run(telegram.send(123, "Alert", 1.0, 2.0))
     assert sent is True
     assert [url.rsplit("/", 1)[-1] for url in calls] == ["sendMessage", "sendLocation"]
+
+
+def test_telegram_retries_rate_limited_alert_once(monkeypatch):
+    import asyncio
+    import httpx
+    from backend import telegram
+    from backend.config import settings
+
+    calls = []
+    delays = []
+
+    class Client:
+        def __init__(self, timeout):
+            assert timeout == 15
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def post(self, url, json):
+            calls.append(url)
+            if len(calls) == 1:
+                return httpx.Response(
+                    429,
+                    json={"ok": False, "parameters": {"retry_after": 0.1}},
+                    request=httpx.Request("POST", url),
+                )
+            return httpx.Response(200, json={"ok": True}, request=httpx.Request("POST", url))
+
+    async def fake_sleep(delay):
+        delays.append(delay)
+
+    monkeypatch.setattr(settings, "telegram_token", "test-token")
+    monkeypatch.setattr(httpx, "AsyncClient", Client)
+    monkeypatch.setattr(telegram.asyncio, "sleep", fake_sleep)
+    assert asyncio.run(telegram.send(123, "Urgent alert")) is True
+    assert len(calls) == 2 and calls[0] == calls[1]
+    assert delays == [telegram.SEND_RETRY_DELAY]
 
 
 def test_telegram_notify_sends_to_contacts_concurrently(monkeypatch):
@@ -1024,10 +1166,9 @@ def test_gemini_request_is_closed_set_and_sends_no_location(monkeypatch):
     assert "question_untrusted" in json.loads(submitted)
 
 
-def test_gemini_unavailable_model_returns_actionable_error(monkeypatch):
+def test_gemini_unavailable_model_uses_reviewed_offline_guidance(monkeypatch):
     import asyncio
     import httpx
-    import pytest
     from backend import gemini
     from backend.config import settings
 
@@ -1049,14 +1190,15 @@ def test_gemini_unavailable_model_returns_actionable_error(monkeypatch):
 
     monkeypatch.setattr(settings, "gemini_api_key", "test-key")
     monkeypatch.setattr(httpx, "AsyncClient", Client)
-    with pytest.raises(gemini.GeminiError, match="model is unavailable"):
-        asyncio.run(gemini.classify("someone is hurt", "en"))
+    result = asyncio.run(gemini.classify("My father has chest pain", "en"))
+    assert result["card_id"] == "chest" and result["fallback"] is True
+    assert "Call 112 now" in result["answer"]
+    assert "Do NOT let them walk" in result["answer"]
 
 
-def test_gemini_provider_overload_returns_retryable_error(monkeypatch):
+def test_gemini_provider_overload_uses_reviewed_offline_guidance(monkeypatch):
     import asyncio
     import httpx
-    import pytest
     from backend import gemini
     from backend.config import settings
 
@@ -1078,8 +1220,10 @@ def test_gemini_provider_overload_returns_retryable_error(monkeypatch):
 
     monkeypatch.setattr(settings, "gemini_api_key", "test-key")
     monkeypatch.setattr(httpx, "AsyncClient", Client)
-    with pytest.raises(gemini.GeminiError, match="temporarily busy"):
-        asyncio.run(gemini.classify("someone is hurt", "en"))
+    result = asyncio.run(gemini.classify("साँप ने काट लिया", "hi"))
+    assert result["card_id"] == "snake" and result["fallback"] is True
+    assert "112" in result["answer"]
+    assert "साँप से दूर हट जाएं" in result["answer"]
 
 
 def test_gemini_generate_rate_limit_is_user_friendly(monkeypatch):
@@ -1156,10 +1300,9 @@ def test_gemini_live_token_rate_limit_and_model(monkeypatch):
     }
 
 
-def test_gemini_connection_failure_explains_server_network_issue(monkeypatch):
+def test_gemini_connection_failure_returns_safe_general_guidance(monkeypatch):
     import asyncio
     import httpx
-    import pytest
     from backend import gemini
     from backend.config import settings
 
@@ -1178,8 +1321,10 @@ def test_gemini_connection_failure_explains_server_network_issue(monkeypatch):
 
     monkeypatch.setattr(settings, "gemini_api_key", "test-key")
     monkeypatch.setattr(httpx, "AsyncClient", Client)
-    with pytest.raises(gemini.GeminiError, match="cannot connect to Google"):
-        asyncio.run(gemini.classify("someone is hurt", "en"))
+    result = asyncio.run(gemini.classify("I have pain in my hand", "en"))
+    assert result["card_id"] == "unsure" and result["fallback"] is True
+    assert "can't safely identify" in result["answer"]
+    assert "call 112" in result["answer"].lower()
 
 
 def test_gemini_live_eval_has_43_labeled_text_cases():
@@ -1190,15 +1335,63 @@ def test_gemini_live_eval_has_43_labeled_text_cases():
             "bleeding", "seizure", "stroke"} == {case["expected"] for case in cases}
 
 
-def test_gemini_without_key_fails_clearly(monkeypatch):
+def test_gemini_without_key_uses_issue_specific_fallback(monkeypatch):
     import asyncio
-    import pytest
     from backend import gemini
     from backend.config import settings
 
     monkeypatch.setattr(settings, "gemini_api_key", "")
-    with pytest.raises(gemini.GeminiError, match="not configured"):
-        asyncio.run(gemini.classify("someone is hurt", "en"))
+    english = asyncio.run(gemini.classify("There is heavy bleeding", "en"))
+    hindi = asyncio.run(gemini.classify("किसी को दौरा पड़ रहा है", "hi"))
+    fainting = asyncio.run(gemini.classify("They fainted but are breathing normally", "en"))
+    assert english["card_id"] == "bleeding" and english["fallback"] is True
+    assert "call 112" in english["answer"].lower()
+    assert hindi["card_id"] == "seizure" and "112" in hindi["answer"]
+    assert fainting["card_id"] == "unsure"
+
+
+def test_medicine_image_rejects_mime_mismatch():
+    from io import BytesIO
+    import pytest
+    from PIL import Image
+    from backend.gemini import GeminiError, _normalize_medicine_image
+
+    image = Image.new("RGB", (1, 1))
+    output = BytesIO()
+    image.save(output, format="PNG")
+    png = output.getvalue()
+    assert _normalize_medicine_image(png, "image/png") == (png, "image/png")
+    with pytest.raises(GeminiError, match="Could not process"):
+        _normalize_medicine_image(png, "image/jpeg")
+
+
+def test_gemini_fallback_retries_safely_after_rate_limit(monkeypatch):
+    import asyncio
+    import httpx
+    from backend import gemini
+    from backend.config import settings
+
+    class Client:
+        def __init__(self, timeout):
+            assert timeout == gemini.TIMEOUT_SECONDS
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def post(self, *_args, **_kwargs):
+            return httpx.Response(
+                429,
+                request=httpx.Request("POST", "https://example.test"),
+            )
+
+    monkeypatch.setattr(settings, "gemini_api_key", "test-key")
+    monkeypatch.setattr(httpx, "AsyncClient", Client)
+    result = asyncio.run(gemini.classify("The person is choking", "en"))
+    assert result["card_id"] == "choking" and result["fallback"] is True
+    assert "Call 112" in result["answer"]
 
 
 def test_env_loader_reads_bom_file_and_fills_empty_process_value(monkeypatch, tmp_path):
@@ -1395,3 +1588,64 @@ def test_readyz_endpoint(monkeypatch):
         assert ready["overpass"] in {"cached", "uncached"}
         assert ready["telegram"] in {"demo", "ok", "unreachable", "starting", "running"}
         assert ready["walk_watcher"] in {"running", "starting", "stopped"}
+
+
+def test_emergency_retries_are_not_limited_to_ten_per_minute():
+    import pytest
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from backend import main
+
+    with TestClient(main.app) as client:
+        demo = client.post("/api/demo-session").json()["token"]
+        device = client.post("/api/device-token", json={}).json()["token"]
+        headers = {"X-Demo-Session": demo, "X-Device-Token": device}
+        responses = [
+            client.post("/api/sos", json={"codes": []}, headers=headers)
+            for _ in range(12)
+        ]
+    assert all(response.status_code == 200 for response in responses)
+
+
+def test_validation_errors_are_structured_and_do_not_echo_input():
+    import pytest
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from backend import main
+
+    with TestClient(main.app) as client:
+        response = client.post("/api/nearby", json={
+            "lat": 26.4, "lon": 80.3, "types": "hospital,secret-value",
+        })
+        non_finite = client.post("/api/nearby", json={"lat": "NaN", "lon": 80.3})
+    payload = response.json()
+    assert response.status_code == 422
+    assert payload["detail"] == "Invalid request."
+    assert payload["errors"] and "secret-value" not in response.text
+    assert non_finite.status_code == 422
+
+
+def test_medicine_endpoint_returns_safe_fallback_when_gemini_is_unavailable(monkeypatch):
+    import pytest
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from backend import gemini, main
+
+    async def unavailable(*_args, **_kwargs):
+        raise gemini.GeminiError("Gemini is rate-limited.")
+
+    monkeypatch.setattr(main.gemini, "read_medicine", unavailable)
+    with TestClient(main.app) as client:
+        device = client.post("/api/device-token", json={}).json()["token"]
+        response = client.post(
+            "/api/gemini/medicine",
+            json={"image_base64": "aW1hZ2U=", "mime_type": "image/jpeg", "language": "en"},
+            headers={"X-Device-Token": device},
+        )
+    assert response.status_code == 200
+    assert response.json()["fallback"] is True
+    assert "pharmacist" in response.json()["answer"]
+    assert "112" in response.json()["answer"]

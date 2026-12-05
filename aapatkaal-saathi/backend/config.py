@@ -16,6 +16,8 @@ def _load_env() -> None:
             continue
         k, v = line.split("=", 1)
         key = k.strip()
+        if not key:
+            continue
         # An empty exported variable should not mask a configured value in .env.
         if not os.environ.get(key, "").strip():
             os.environ[key] = v.strip().strip('"').strip("'")

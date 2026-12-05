@@ -1,5 +1,6 @@
 """Nearby hospitals / clinics / pharmacies / police from OpenStreetMap (Overpass API), plus Nominatim."""
 import asyncio
+import logging
 import math
 import re
 import time
@@ -45,6 +46,7 @@ def haversine(lat1, lon1, lat2, lon2) -> float:
     p1, p2 = math.radians(lat1), math.radians(lat2)
     dp, dl = p2 - p1, math.radians(lon2 - lon1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    a = min(1.0, max(0.0, a))
     return 2 * r * math.asin(math.sqrt(a))
 
 
@@ -57,6 +59,8 @@ def build_query(lat: float, lon: float, radius: int, types: list[str], timeout: 
 
 
 def classify(tags: dict) -> str | None:
+    if not isinstance(tags, dict):
+        return None
     am, hc = tags.get("amenity", ""), tags.get("healthcare", "")
     if am == "hospital" or hc == "hospital":
         return "hospital"
@@ -70,7 +74,7 @@ def classify(tags: dict) -> str | None:
 
 
 def clean_phone(raw: str | None) -> str | None:
-    if not raw:
+    if not isinstance(raw, str) or not raw:
         return None
     first = re.split(r"[;,/]", raw)[0].strip()
     digits = re.sub(r"[^\d+]", "", first)
@@ -88,13 +92,23 @@ def osm_dir(lat, lon, to_lat, to_lon) -> str:
 def parse_elements(elements: list[dict], lat: float, lon: float, per_type: int = 10) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {t: [] for t in ALL_TYPES}
     for el in elements:
+        if not isinstance(el, dict):
+            continue
         tags = el.get("tags") or {}
         kind = classify(tags)
         if not kind:
             continue
-        la = el.get("lat") if el.get("lat") is not None else (el.get("center") or {}).get("lat")
-        lo = el.get("lon") if el.get("lon") is not None else (el.get("center") or {}).get("lon")
+        center = el.get("center")
+        center = center if isinstance(center, dict) else {}
+        la = el.get("lat") if el.get("lat") is not None else center.get("lat")
+        lo = el.get("lon") if el.get("lon") is not None else center.get("lon")
         if la is None or lo is None:
+            continue
+        try:
+            la, lo = float(la), float(lo)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(la) or not -90 <= la <= 90 or not math.isfinite(lo) or not -180 <= lo <= 180:
             continue
         name = tags.get("name:hi") or tags.get("name") or tags.get("name:en") or ""
         addr = ", ".join(x for x in [tags.get("addr:housename"), tags.get("addr:street"),
@@ -129,7 +143,7 @@ def parse_elements(elements: list[dict], lat: float, lon: float, per_type: int =
 async def _overpass(query: str, timeout: float = 8, backoff_base: float = 0.25) -> dict:
     import httpx  # imported lazily so pure functions stay testable without it
 
-    last = None
+    last_error = "no Overpass server configured"
     headers = {"User-Agent": settings.user_agent}
     async with httpx.AsyncClient(timeout=timeout, headers=headers) as c:
         for index, url in enumerate(settings.overpass_urls):
@@ -137,18 +151,21 @@ async def _overpass(query: str, timeout: float = 8, backoff_base: float = 0.25) 
                 r = await c.post(url, data={"data": query})
                 if r.status_code == 200:
                     try:
-                        return r.json()
-                    except ValueError as e:
-                        last = f"{url} -> invalid JSON: {e!r}"
+                        payload = r.json()
+                        if isinstance(payload, dict) and isinstance(payload.get("elements"), list):
+                            return payload
+                        last_error = "Overpass returned an invalid response"
+                    except ValueError:
+                        last_error = "Overpass returned invalid JSON"
                 else:
-                    last = f"{url} -> HTTP {r.status_code}"
+                    last_error = f"Overpass returned HTTP {r.status_code}"
                     if r.status_code == 400:
                         break
             except httpx.RequestError as e:
-                last = f"{url} -> {e!r}"
+                last_error = f"Overpass request failed ({type(e).__name__})"
             if index + 1 < len(settings.overpass_urls):
                 await asyncio.sleep(backoff_base * (2 ** index))
-    raise RuntimeError(last or "no Overpass server configured")
+    raise RuntimeError(last_error)
 
 
 def _cached(key: str) -> tuple[float, dict] | None:
@@ -191,6 +208,8 @@ async def nearby_nominatim(
         if not isinstance(data, list):
             raise RuntimeError("Nominatim nearby search returned an invalid response")
         for place in data:
+            if not isinstance(place, dict):
+                continue
             category = place.get("category") or place.get("class")
             place_type = place.get("type")
             if category not in ("amenity", "healthcare") or place_type not in NOMINATIM_TYPE_MATCHES[kind]:
@@ -203,6 +222,10 @@ async def nearby_nominatim(
                 continue
             address = place.get("address") or {}
             extra = place.get("extratags") or {}
+            if not isinstance(address, dict):
+                address = {}
+            if not isinstance(extra, dict):
+                extra = {}
             tags = {
                 category: place_type,
                 "name": place.get("name") or str(place.get("display_name", "")).split(",")[0],
@@ -261,7 +284,10 @@ async def nearby_fast(lat: float, lon: float) -> dict:
                 nearby_nominatim(lat, lon, ["hospital"], radius_m=3000),
                 timeout=FAST_NOMINATIM_DEADLINE,
             )
-        except Exception:
+        except Exception as error:
+            logging.getLogger("overpass").warning(
+                "Nominatim fast fallback failed (%s)", type(error).__name__
+            )
             return {
                 "center": {"lat": lat, "lon": lon},
                 "radius_m": 3000,
@@ -373,13 +399,13 @@ async def _nominatim(path: str, params: dict):
                     headers={"User-Agent": settings.user_agent},
                 ) as c:
                     r = await c.get(
-                        f"{settings.nominatim_url}{path}",
+                        f"{settings.nominatim_url.rstrip('/')}{path}",
                         params={**params, "format": "jsonv2"},
                     )
                 if r.status_code in {408, 429, 500, 502, 503, 504} and attempt == 0:
                     try:
                         requested_wait = float(r.headers.get("Retry-After", "1.1"))
-                        retry_after = max(1.1, requested_wait) if math.isfinite(requested_wait) else 1.1
+                        retry_after = min(5.0, max(1.1, requested_wait)) if math.isfinite(requested_wait) else 1.1
                     except ValueError:
                         retry_after = 1.1
                     await asyncio.sleep(retry_after)
@@ -387,9 +413,16 @@ async def _nominatim(path: str, params: dict):
                 r.raise_for_status()
                 data = r.json()
                 break
+            except httpx.HTTPStatusError:
+                raise
             except httpx.RequestError:
                 if attempt:
                     raise
+                await asyncio.sleep(0.2)
+    if not isinstance(data, (dict, list)):
+        raise RuntimeError("Nominatim returned an invalid response")
+    if len(_geo_cache) >= 2000:
+        _geo_cache.clear()
     _geo_cache[key] = (time.time(), data)
     return data
 
@@ -399,7 +432,20 @@ async def geocode(q: str) -> list[dict]:
         _nominatim("/search", {"q": q, "countrycodes": "in", "limit": 5}),
         timeout=NOMINATIM_TOTAL_DEADLINE,
     )
-    return [{"name": d.get("display_name", ""), "lat": float(d["lat"]), "lon": float(d["lon"])} for d in data]
+    if not isinstance(data, list):
+        raise RuntimeError("Nominatim geocoding returned an invalid response")
+    results = []
+    for place in data:
+        if not isinstance(place, dict):
+            continue
+        try:
+            lat, lon = float(place["lat"]), float(place["lon"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not math.isfinite(lat) or not -90 <= lat <= 90 or not math.isfinite(lon) or not -180 <= lon <= 180:
+            continue
+        results.append({"name": str(place.get("display_name", "")), "lat": lat, "lon": lon})
+    return results
 
 
 async def reverse(lat: float, lon: float) -> str:
@@ -407,4 +453,8 @@ async def reverse(lat: float, lon: float) -> str:
         _nominatim("/reverse", {"lat": f"{lat:.4f}", "lon": f"{lon:.4f}", "zoom": 16}),
         timeout=NOMINATIM_TOTAL_DEADLINE,
     )
-    return d.get("display_name", "") if isinstance(d, dict) else ""
+    return str(d.get("display_name", "")) if isinstance(d, dict) else ""
+
+
+def health_cache_status() -> str:
+    return "cached" if _health_cache is not None else "uncached"

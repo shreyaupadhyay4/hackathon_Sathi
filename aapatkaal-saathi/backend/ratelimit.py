@@ -1,5 +1,6 @@
 """Small bounded in-memory per-IP and bearer-token rate limiters."""
 import hashlib
+import math
 import threading
 import time
 from collections import OrderedDict, deque
@@ -22,7 +23,15 @@ def _consume(buckets: OrderedDict, key: str, max_calls: int, per_seconds: int) -
                 for bucket_key in stale:
                     del buckets[bucket_key]
             if len(buckets) >= MAX_BUCKETS:
-                raise HTTPException(429, "Too many request sources. Please wait a moment.")
+                retry_after = min(
+                    (bucket[-1] + per_seconds - now for bucket in buckets.values() if bucket),
+                    default=per_seconds,
+                )
+                raise HTTPException(
+                    429,
+                    "Too many request sources. Please wait a moment.",
+                    headers={"Retry-After": str(max(1, math.ceil(retry_after)))},
+                )
             hits = deque()
             buckets[key] = hits
         else:
@@ -30,7 +39,12 @@ def _consume(buckets: OrderedDict, key: str, max_calls: int, per_seconds: int) -
         while hits and hits[0] <= now - per_seconds:
             hits.popleft()
         if len(hits) >= max_calls:
-            raise HTTPException(429, "Too many requests. Please wait a moment.")
+            retry_after = hits[0] + per_seconds - now
+            raise HTTPException(
+                429,
+                "Too many requests. Please wait a moment.",
+                headers={"Retry-After": str(max(1, math.ceil(retry_after)))},
+            )
         hits.append(now)
 
 
@@ -39,6 +53,8 @@ _lock = threading.Lock()
 
 def limiter(max_calls: int, per_seconds: int):
     """Limit requests by the peer IP (the trusted proxy config determines that peer)."""
+    if max_calls < 1 or per_seconds < 1:
+        raise ValueError("Rate-limit values must be positive.")
     buckets: OrderedDict[str, deque] = OrderedDict()
 
     async def dep(request: Request):
@@ -56,6 +72,8 @@ def token_limiter(
     header: str | None = None,
 ):
     """Limit bearer-token use without retaining raw tokens in limiter state."""
+    if max_calls < 1 or per_seconds < 1:
+        raise ValueError("Rate-limit values must be positive.")
     if bool(param) == bool(header):
         raise ValueError("Provide exactly one token path parameter or header")
     buckets: OrderedDict[str, deque] = OrderedDict()

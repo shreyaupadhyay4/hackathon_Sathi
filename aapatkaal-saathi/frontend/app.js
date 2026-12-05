@@ -111,8 +111,12 @@ const TXT = {
     demoAlertSaved: 'Demo only: simulated alert saved in this app. No contact was notified.',
     geminiMatch: 'Gemini found a matching card: “{title}”. Read its steps below. This is not a diagnosis; call 112 in an emergency.',
     geminiUnsure: 'No reviewed card matched. Gemini’s limited general guidance is below. Call 112 in an emergency.',
+    geminiFallbackCard: 'Gemini is unavailable; showing reviewed guidance for “{title}”. Call 112 in an emergency.',
+    geminiFallbackGeneral: 'Gemini is unavailable. This is general safety guidance; call 112 if anyone is in danger.',
     geminiAnswerTitleCard: 'Gemini answer based on this app card',
     geminiAnswerTitleGeneral: 'Gemini general answer (not covered by an app card)',
+    geminiFallbackCardTitle: 'Reviewed first-aid guidance',
+    geminiFallbackGeneralTitle: 'General safety guidance',
     geminiAnswerDisclaimer: 'AI guidance can be wrong. Follow emergency operator instructions; call 112 if anyone is in immediate danger.',
     geminiNotConfigured: 'Gemini is not configured. Choose a card below; the app works without a Gemini key.',
     geminiKeyInvalid: 'Gemini API key was rejected. Check the server configuration.',
@@ -330,8 +334,12 @@ const TXT = {
     demoAlertSaved: 'केवल डेमो: नकली अलर्ट इस ऐप में सहेजा गया; किसी संपर्क को सूचना नहीं गई।',
     geminiMatch: 'Gemini को मिलता-जुलता कार्ड मिला: “{title}”। नीचे दिए कदम पढ़ें। यह बीमारी की पहचान नहीं है; आपातकाल में 112 पर कॉल करें।',
     geminiUnsure: 'कोई जाँचा हुआ कार्ड नहीं मिला। Gemini की सीमित सामान्य जानकारी नीचे है। आपातकाल में 112 पर कॉल करें।',
+    geminiFallbackCard: 'Gemini उपलब्ध नहीं है; “{title}” के लिए जाँची गई जानकारी दिखाई जा रही है। आपातकाल में 112 पर कॉल करें।',
+    geminiFallbackGeneral: 'Gemini उपलब्ध नहीं है। यह सामान्य सुरक्षा जानकारी है; किसी को खतरा हो तो 112 पर कॉल करें।',
     geminiAnswerTitleCard: 'ऐप कार्ड पर आधारित Gemini का जवाब',
     geminiAnswerTitleGeneral: 'Gemini का सामान्य जवाब (ऐप कार्ड में नहीं)',
+    geminiFallbackCardTitle: 'जाँची गई प्राथमिक उपचार जानकारी',
+    geminiFallbackGeneralTitle: 'सामान्य सुरक्षा जानकारी',
     geminiAnswerDisclaimer: 'AI की सलाह गलत हो सकती है। आपातकालीन ऑपरेटर के निर्देश मानें; किसी को तत्काल खतरा हो तो 112 पर कॉल करें।',
     geminiNotConfigured: 'Gemini चालू नहीं है। नीचे कार्ड चुनें; बिना Gemini key के भी ऐप काम करता है।',
     geminiKeyInvalid: 'Gemini API key स्वीकार नहीं हुई। सर्वर की सेटिंग जांचें।',
@@ -1115,12 +1123,12 @@ $('#geminiRun').onclick = async () => {
     geminiVoiceRequest = false;
     const match = cards.find(card => card.id === result.card_id);
     if (!match || result.card_id === 'unsure') {
-      $('#geminiAnswerTitle').textContent = t('geminiAnswerTitleGeneral');
-      status.textContent = t('geminiUnsure');
+      $('#geminiAnswerTitle').textContent = t(result.fallback ? 'geminiFallbackGeneralTitle' : 'geminiAnswerTitleGeneral');
+      status.textContent = t(result.fallback ? 'geminiFallbackGeneral' : 'geminiUnsure');
       return;
     }
-    $('#geminiAnswerTitle').textContent = t('geminiAnswerTitleCard');
-    status.textContent = t('geminiMatch', {title: match.title[lang]});
+    $('#geminiAnswerTitle').textContent = t(result.fallback ? 'geminiFallbackCardTitle' : 'geminiAnswerTitleCard');
+    status.textContent = t(result.fallback ? 'geminiFallbackCard' : 'geminiMatch', {title: match.title[lang]});
     openCard(match.id, true);
   } catch (error) {
     const message = error.message.toLowerCase();
